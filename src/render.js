@@ -136,7 +136,7 @@ export function createRenderer(canvas) {
   function burst(x, y, n, color, sp = 2, life = 26, g = 0.08, size = 2, add = false) {
     for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (0.3 + Math.random()); P({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, g, life: life * (0.6 + Math.random() * 0.6), color, size, add }); }
   }
-  const ENEMY_COL = { crawler: '#8a6a4a', hopper: '#7aa04a', bat: '#6a5a8a', spitter: '#b0608a', knight: '#8a90a8', wisp: '#9ffff0', rock: '#777', jar: '#b07a50' };
+  const ENEMY_COL = { crawler: '#8a6a4a', hopper: '#7aa04a', bat: '#6a5a8a', spitter: '#b0608a', knight: '#8a90a8', wisp: '#9ffff0', rock: '#777', jar: '#b07a50', puff: '#c0a0d0' };
 
   function onFx(s, e) {
     const p = s.p;
@@ -167,6 +167,7 @@ export function createRenderer(canvas) {
       case 'pop': burst(e.x, e.y, 6, e.kind === 'fire' ? '#ff9a40' : e.kind === 'orb' ? '#b08aff' : e.kind === 'shard' || e.kind === 'icicle' ? '#bff2ff' : '#ccc', 1.6, 14, 0.06, 2); break;
       case 'lightPop': burst(e.x, e.y, 10, '#ffe7a0', 2, 18, 0, 2, true); break;
       case 'charge': for (let i = 0; i < (e.big ? 14 : 6); i++) { const a = Math.random() * Math.PI * 2, r = e.big ? 30 : 16; P({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: -Math.cos(a) * r / 16, vy: -Math.sin(a) * r / 16, life: 16, color: '#fff3c0', size: 1, add: true }); } break;
+      case 'puff': burst(e.x, e.y, 14, 'rgba(220,190,255,0.9)', 1.6, 26, 0.0, 2, true); P({ x: e.x, y: e.y, life: 16, ring: true, size: 4, color: 'rgba(220,190,255,0.9)', add: true }); break;
       case 'boom': burst(e.x, e.y, 12, '#ffd9a0', 2.6, 24, 0.02, 3, true); break;
       case 'bigboom': burst(e.x, e.y, 60, '#fff0c0', 4, 50, 0.02, 3, true); P({ x: e.x, y: e.y, life: 30, ring: true, size: 10, color: '#fff' }); break;
     }
@@ -442,6 +443,15 @@ export function createRenderer(canvas) {
         ctx.fillStyle = C('#ffe0a0'); ctx.fillRect(f > 0 ? X + 11 : X + 1, Y + 5, 2, 2);
         break;
       }
+      case 'puff': {
+        const sw = e.state === 1 ? 1 + 0.45 * (1 - e.t / 42) + 0.06 * Math.sin(frame * 0.9) : 1 + 0.04 * Math.sin(frame * 0.08 + e.sx);
+        const r = 5.5 * sw, ccx = X + 6, ccy = Y + 12 - r;
+        ctx.fillStyle = C('#6a4a7a'); ctx.fillRect(X + 4, Y + 10, 4, 2);
+        ctx.fillStyle = C(e.state === 1 && frame % 6 < 3 ? '#f0d0ff' : '#b088c8'); ctx.beginPath(); ctx.arc(ccx, ccy, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = C('#e8d0f8'); for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.3; ctx.fillRect(Math.round(ccx + Math.cos(a) * r * 0.6), Math.round(ccy + Math.sin(a) * r * 0.6), 1, 1); }
+        ctx.fillStyle = C('#2a1a30'); ctx.fillRect(Math.round(ccx) - 2, Math.round(ccy) - 1, 1, 2); ctx.fillRect(Math.round(ccx) + 1, Math.round(ccy) - 1, 1, 2);
+        break;
+      }
       case 'hopper': {
         const sq = e.onGround ? 1 : -1;
         ctx.fillStyle = C('#5a8a3a'); ctx.fillRect(X + 1, Y + 2 + sq, 10, 9 - sq);
@@ -617,6 +627,7 @@ export function createRenderer(canvas) {
   function drawProj(q) {
     const X = Math.round(q.x), Y = Math.round(q.y), w = q.w, h = q.h;
     switch (q.kind) {
+      case 'spore': { const k = 0.6 + 0.4 * Math.sin(frame * 0.4 + X); ctx.fillStyle = `rgba(220,190,255,${k})`; ctx.beginPath(); ctx.arc(X + w / 2, Y + h / 2, 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(X + w / 2 - 1, Y + h / 2 - 1, 1, 1); break; }
       case 'spit': ctx.fillStyle = '#c070a0'; ctx.beginPath(); ctx.arc(X + w / 2, Y + h / 2, 4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#f0b0d0'; ctx.fillRect(X + 2, Y + 2, 2, 2); break;
       case 'pebble': ctx.fillStyle = '#7a6a5a'; ctx.fillRect(X, Y + 1, w, h - 2); ctx.fillRect(X + 1, Y, w - 2, h); ctx.fillStyle = '#9a8a78'; ctx.fillRect(X + 2, Y + 2, 3, 2); break;
       case 'wave': ctx.fillStyle = 'rgba(220,200,170,0.85)'; for (let i = 0; i < 3; i++) ctx.fillRect(X + i * 4 + (frame % 2), Y + h - 3 - i * 3, 5, 3 + i * 3); break;

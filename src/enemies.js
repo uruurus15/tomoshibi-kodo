@@ -165,6 +165,22 @@ export const ENEMY = {
       if (c === 125 && Math.abs(cx(s.p) - cx(e)) < 300) snd(s, 'flame');
     },
   },
+  // 胞子玉: 近づくとふくらんで、8方向に胞子をまく
+  puff: {
+    hp: 2, w: 12, h: 12, mote: 2, noKnock: true,
+    init(e) { e.cd = 30; e.state = 0; },
+    update(s, e) {
+      fall(e); moveY(s, e);
+      if (e.state === 0) {
+        if (e.cd > 0) e.cd--;
+        else if (distP(s, e) < 76) { e.state = 1; e.t = 42; fx(s, 'charge', { x: cx(e), y: e.y }); }
+      } else if (--e.t <= 0) {
+        for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; shoot(s, { x: cx(e), y: cy(e) - 1, vx: Math.cos(a) * 1.35, vy: Math.sin(a) * 1.35, kind: 'spore', life: 95, w: 6, h: 6 }); }
+        snd(s, 'spit'); fx(s, 'puff', { x: cx(e), y: cy(e) });
+        e.state = 0; e.cd = 140;
+      }
+    },
+  },
   // 壺: 割ると灯の粒やハートが出る
   jar: {
     hp: 1, w: 12, h: 12, mote: 3, harmless: true, noKnock: true,
@@ -173,7 +189,7 @@ export const ENEMY = {
   },
 };
 
-export const SPAWN_TYPE = { c: 'crawler', h: 'hopper', b: 'bat', s: 'spitter', k: 'knight', w: 'wisp', r: 'rock', f: 'jet', j: 'jar' };
+export const SPAWN_TYPE = { c: 'crawler', h: 'hopper', b: 'bat', s: 'spitter', k: 'knight', w: 'wisp', r: 'rock', f: 'jet', j: 'jar', u: 'puff' };
 
 export function makeEnemy(type, tx, ty) {
   const d = ENEMY[type];

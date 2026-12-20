@@ -207,6 +207,8 @@ export function createRenderer(canvas) {
     cam.x = clamp(cam.x, minX, Math.max(minX, maxX));
   }
 
+  // 夜明けの進み具合（0〜1）。いちばん右まで行ったところで1。ボス部屋ではいっぱいに
+  function dawnK(s) { return s.arena || s.bossDone ? 1 : clamp((s.p.x / (s.w * T) - 0.05) / 0.85, 0, 1); }
   // ---------- 描画本体 ----------
   function draw(s, hud = true) {
     updateCam(s);
@@ -216,6 +218,24 @@ export function createRenderer(canvas) {
     // 空
     const gr = ctx.createLinearGradient(0, 0, 0, VH); gr.addColorStop(0, th.sky[0]); gr.addColorStop(1, th.sky[1]);
     ctx.fillStyle = gr; ctx.fillRect(0, 0, VW, VH);
+    // 夜明けの帰り道: 進むほど空が白んで、山の向こうから日がのぼる
+    if (s.def.theme === 'dawn') {
+      const k = dawnK(s);
+      const g2 = ctx.createLinearGradient(0, 0, 0, VH);
+      g2.addColorStop(0, `rgba(120,150,210,${k * 0.55})`); g2.addColorStop(0.55, `rgba(255,170,120,${k * 0.6})`); g2.addColorStop(1, `rgba(255,220,160,${k * 0.85})`);
+      ctx.fillStyle = g2; ctx.fillRect(0, 0, VW, VH);
+      const sy = VH * 0.95 - k * VH * 0.55, sx = VW * 0.72;
+      const g3 = ctx.createRadialGradient(sx, sy, 4, sx, sy, 150);
+      g3.addColorStop(0, `rgba(255,240,200,${0.25 + k * 0.6})`); g3.addColorStop(0.15, `rgba(255,200,130,${0.2 + k * 0.4})`); g3.addColorStop(1, 'rgba(255,160,100,0)');
+      ctx.fillStyle = g3; ctx.fillRect(0, 0, VW, VH);
+      ctx.fillStyle = `rgba(255,236,190,${0.35 + k * 0.6})`; ctx.beginPath(); ctx.arc(sx, sy, 18, 0, 6.28); ctx.fill();
+      // 光の筋
+      if (k > 0.35) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(sx, sy);
+        for (let i = 0; i < 7; i++) { const a = -2.6 + i * 0.36 + Math.sin(frame * 0.004 + i) * 0.03; ctx.rotate(0); ctx.fillStyle = `rgba(255,210,150,${(k - 0.35) * 0.09})`; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a - 0.05) * 400, Math.sin(a - 0.05) * 400); ctx.lineTo(Math.cos(a + 0.05) * 400, Math.sin(a + 0.05) * 400); ctx.closePath(); ctx.fill(); }
+        ctx.restore();
+      }
+    }
     // 背景の重なり
     for (let li = 0; li < 2; li++) {
       const f = li ? 0.45 : 0.2, off = -((ox * f) % 960), yo = -Math.round((oy - (s.h * T - VH)) * f * 0.5);
@@ -751,7 +771,7 @@ export function createRenderer(canvas) {
 
   // ---------- 明かり ----------
   function drawLight(s, ox, oy) {
-    const dark = clamp(s.def.dark + (s.darkBoost || 0), 0, 0.95);
+    const dark = clamp(s.def.dark + (s.darkBoost || 0) - (s.def.theme === 'dawn' ? dawnK(s) * 0.2 : 0), 0, 0.95);
     if (dark <= 0.01) return;
     lctx.globalCompositeOperation = 'source-over';
     lctx.clearRect(0, 0, VW, VH);

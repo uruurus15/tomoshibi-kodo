@@ -209,6 +209,36 @@ export function createRenderer(canvas) {
 
   // 夜明けの進み具合（0〜1）。いちばん右まで行ったところで1。ボス部屋ではいっぱいに
   function dawnK(s) { return s.arena || s.bossDone ? 1 : clamp((s.p.x / (s.w * T) - 0.05) / 0.85, 0, 1); }
+  // 床のふちの草（坑道ごとの色）。風でそよいで、主人公が通ると押しのけられる。液体に落ちるとしぶき
+  const GRASS = { moss: ['#5f8f4a', '#86b860', '#3f6a38'], crystal: ['#4f8fb8', '#8ad0f0', '#30608a'], forge: ['#7a5a40', '#a07850', '#50382a'], dawn: ['#c89a60', '#f0c890', '#8a6a48'], abyss: ['#3fbf9f', '#7af0d0', '#20806a'] };
+  let lastHaz = 0;
+  function drawGrass(s, ox, oy) {
+    const cols = GRASS[s.def.theme] || GRASS.moss, p = s.p, pcx = p.x + p.w / 2, pfy = p.y + p.h;
+    const c0 = Math.max(0, Math.floor(ox / T)), c1 = Math.min(s.w - 1, Math.floor((ox + VW) / T));
+    const r0 = Math.max(1, Math.floor(oy / T)), r1 = Math.min(s.h - 1, Math.floor((oy + VH) / T) + 1);
+    const wind = frame * 0.03;
+    ctx.lineWidth = 1;
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      if (s.tiles[r * s.w + c] !== TL.SOLID || s.tiles[(r - 1) * s.w + c] !== TL.EMPTY) continue;
+      if (hash(c, r, 913) > 0.46) continue;
+      const n = 3 + Math.floor(hash(c, r, 914) * 3), y0 = r * T;
+      for (let i = 0; i < n; i++) {
+        const bx = c * T + 2 + Math.floor(hash(c, r, 920 + i) * 12), h = 3 + Math.floor(hash(c, r, 930 + i) * 4);
+        let lean = Math.sin(wind + bx * 0.11) * 0.8;
+        const dx = bx - pcx;
+        if (!p.deadT && Math.abs(dx) < 9 && Math.abs(pfy - y0) < 6) lean += (dx > 0 ? 1 : -1) * (9 - Math.abs(dx)) * 0.55;
+        ctx.strokeStyle = cols[Math.floor(hash(c, r, 940 + i) * 3)];
+        ctx.beginPath(); ctx.moveTo(bx + 0.5, y0); ctx.quadraticCurveTo(bx + 0.5 + lean * 0.4, y0 - h * 0.6, bx + 0.5 + lean, y0 - h); ctx.stroke();
+      }
+    }
+    // 液体に落ちた瞬間のしぶき
+    if (p.hazT > 0 && lastHaz === 0) {
+      const tx = Math.floor((p.x + p.w / 2) / T), ty = Math.floor((p.y + p.h - 2) / T);
+      let liq = false; for (let k = 0; k <= 1; k++) if (tileAt(s, tx, ty + k) === TL.LIQUID) liq = true;
+      if (liq) { const wc = theme.liquidTop || '#c8e0ff'; for (let i = 0; i < 22; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.8, v = 1.5 + Math.random() * 2.5; P({ x: p.x + p.w / 2, y: p.y + p.h - 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 26 + Math.random() * 14, color: wc, size: 1 + Math.random() * 1.5, g: 0.18 }); } P({ x: p.x + p.w / 2, y: p.y + p.h, life: 22, ring: true, size: 6, color: wc }); }
+    }
+    lastHaz = p.hazT;
+  }
   // ---------- 描画本体 ----------
   function draw(s, hud = true) {
     updateCam(s);
@@ -246,6 +276,7 @@ export function createRenderer(canvas) {
     // 地形
     ctx.drawImage(tileLayer, ox, oy, VW, VH, ox, oy, VW, VH);
     drawDynTiles(s, ox, oy);
+    drawGrass(s, ox, oy);
     // 灯台・立て札
     for (const b of s.beacons) drawBeacon(b, s);
     for (const g of s.signs) drawSign(g, s);

@@ -16,3 +16,4 @@
 - 2026.12.21a: ボスラッシュ（全クリア後、ステージ選択の b-rush。RUSH in levels.js = 控えの間(12幅、lead())+各 ARENA、段のある床の門の下は # にする。stage 100+k、DEF(i)。倒れると s.rushFail（復活なし）。体力6、次の主の前に+2。save.rushBest/rushWins/rushReach。テスト 5. で各主をボットが倒せるか）。
 - 2026.12.21b: ゆっくりモード（ステージ選びの b-slow、save.slow。main の acc に SLOW_K=0.7 をかける＝実時間だけ遅い。ベスト・影・ボスラッシュ最速は記録しない）。
 - 2026.12.21c: 実績12個（src/ach.js、save.ach。踏破・ラッシュの後に checkAch、右上に #achpop。読み込み時に前の記録で取れる分は黙って記す）。タイトルに「実績」ボタン、scr-ach。
+- 2026.12.21d: 敵「天井ぐも」drop（hp2、岩の天井からぶら下がり、真下 26px 以内を通ると落ちて、着地後は這って追う）。ステージ2〜5（index 1〜4）に enemies.js の ceilingSpots で 3〜6 匹を自動配置（L.dspots にキャッシュ、ボスラッシュには出ない）。

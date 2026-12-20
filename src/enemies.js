@@ -181,6 +181,25 @@ export const ENEMY = {
       }
     },
   },
+  // 天井ぐも: 天井からぶら下がり、真下を通ると落ちてきて、そのあとは這って追う
+  drop: {
+    hp: 2, w: 12, h: 10, mote: 1,
+    init(e) { e.y -= T - e.h; e.anchorY = e.y; e.state = 0; e.face = -1; },
+    update(s, e) {
+      if (e.state === 0) {
+        if (e.stun > 0) { e.state = 1; return; }
+        e.y = e.anchorY + Math.sin((s.f + e.sx * 13) * 0.05) * 1.5;
+        const dx = dxP(s, e), dy = s.p.y - e.y;
+        if (Math.abs(dx) < 26 && dy > 0 && dy < 160) { e.state = 1; e.vy = 0.6; snd(s, 'hop'); fx(s, 'charge', { x: cx(e), y: e.y }); }
+        return;
+      }
+      if (stunned(s, e)) return;
+      if (e.state === 1) { e.vx = 0; fall(e); moveY(s, e); if (e.onGround) { e.state = 2; e.face = Math.sign(dxP(s, e)) || -1; } return; }
+      e.vx = e.face * 0.8;
+      if (e.onGround && (wallAhead(s, e, e.face) || !floorAhead(s, e, e.face) || hazardAhead(s, e, e.face))) { e.face *= -1; e.vx = 0; }
+      fall(e); moveX(s, e); moveY(s, e);
+    },
+  },
   // 壺: 割ると灯の粒やハートが出る
   jar: {
     hp: 1, w: 12, h: 12, mote: 3, harmless: true, noKnock: true,
@@ -189,7 +208,26 @@ export const ENEMY = {
   },
 };
 
-export const SPAWN_TYPE = { c: 'crawler', h: 'hopper', b: 'bat', s: 'spitter', k: 'knight', w: 'wisp', r: 'rock', f: 'jet', j: 'jar', u: 'puff' };
+export const SPAWN_TYPE = { c: 'crawler', h: 'hopper', b: 'bat', s: 'spitter', k: 'knight', w: 'wisp', r: 'rock', f: 'jet', j: 'jar', u: 'puff', d: 'drop' };
+
+// 天井ぐもの置き場: 岩の天井の真下で、下に4マス以上の空きと床があるところ。間をあけて n 匹まで
+export function ceilingSpots(rows, start, gateX, n) {
+  const w = Math.max(...rows.map(r => r.length)), out = [];
+  const ch = (x, y) => (rows[y] && rows[y][x]) || '.';
+  let last = -999;
+  for (let x = start.x + 14; x < (gateX ?? w) - 8; x++) {
+    if (x - last < 26) continue;
+    for (let y = 1; y < rows.length - 6; y++) {
+      if (ch(x, y) !== '.' || ch(x, y - 1) !== '#') continue;
+      if (![1, 2, 3, 4].every(k => ch(x, y + k) === '.' && ch(x - 1, y + k) !== '^' && ch(x + 1, y + k) !== '^')) continue;
+      let floor = -1; for (let k = 5; k <= 10; k++) { const c = ch(x, y + k); if (c === '#' || c === '=') { floor = k; break; } if (c !== '.') break; }
+      if (floor < 0) continue;
+      out.push({ ch: 'd', x, y }); last = x; break;
+    }
+    if (out.length >= n) break;
+  }
+  return out;
+}
 
 export function makeEnemy(type, tx, ty) {
   const d = ENEMY[type];

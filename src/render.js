@@ -456,6 +456,18 @@ export function createRenderer(canvas) {
         ctx.fillStyle = C('#ffe0a0'); ctx.fillRect(f > 0 ? X + 11 : X + 1, Y + 5, 2, 2);
         break;
       }
+      case 'drop': { // 天井ぐも
+        if (e.state === 0) { ctx.strokeStyle = 'rgba(220,220,235,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X + 6.5, Math.floor(e.anchorY / 16) * 16 - 16); ctx.lineTo(X + 6.5, Y + 2); ctx.stroke(); }
+        const leg = e.state === 2 ? Math.floor((frame + e.sx * 5) / 5) % 2 : 0;
+        ctx.strokeStyle = C('#2a1a2a'); ctx.lineWidth = 1; ctx.beginPath();
+        for (const d of [-1, 1]) for (let k = 0; k < 3; k++) { const lx = X + 6 + d * 3, ly = Y + 4 + k * 2; ctx.moveTo(lx, ly); ctx.lineTo(lx + d * 3, ly - 2 + (k + leg) % 2 * 2); ctx.lineTo(lx + d * 5, ly + 2 + k); }
+        ctx.stroke();
+        ctx.fillStyle = C(s.def.theme === 'crystal' ? '#3a3a6a' : s.def.theme === 'forge' ? '#5a2a2a' : '#4a3048');
+        ctx.beginPath(); ctx.ellipse(X + 6, Y + 5, 4.5, 4, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = C('rgba(255,255,255,0.2)'); ctx.fillRect(X + 4, Y + 2, 2, 1);
+        ctx.fillStyle = C('#ff5040'); ctx.fillRect(X + 4, Y + 6, 1, 1); ctx.fillRect(X + 7, Y + 6, 1, 1);
+        break;
+      }
       case 'puff': {
         const sw = e.state === 1 ? 1 + 0.45 * (1 - e.t / 42) + 0.06 * Math.sin(frame * 0.9) : 1 + 0.04 * Math.sin(frame * 0.08 + e.sx);
         const r = 5.5 * sw, ccx = X + 6, ccy = Y + 12 - r;

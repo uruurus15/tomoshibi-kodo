@@ -2,7 +2,7 @@
 import { T, VW, K, PHYS, TL, CH, tileAt, isSolid, overlap, moveX, moveY, touchesHazard, boxSolid, rnd, fx, snd, cx, cy, approach, clamp, shoot, groundBelow } from './core.js';
 import { LEVELS, RUSH } from './levels.js';
 const DEF = i => (i >= 100 ? RUSH[i - 100] : LEVELS[i]);
-import { ENEMY, SPAWN_TYPE, makeEnemy } from './enemies.js';
+import { ENEMY, SPAWN_TYPE, makeEnemy, ceilingSpots } from './enemies.js';
 import { BOSS } from './bosses.js';
 
 export { K, T };
@@ -60,6 +60,7 @@ export function newGame(stage, opts = {}) {
   }
   s.signs.sort((a, b) => a.x - b.x).forEach((g, i) => { g.text = def.signs[i] || ''; si++; });
   s.spawnList = L.spawns.filter(sp => SPAWN_TYPE[sp.ch]);
+  if (stage >= 1 && stage < 100) { if (!L.dspots) L.dspots = ceilingSpots(def.rows, L.start, L.gateX, 2 + stage); s.spawnList = s.spawnList.concat(L.dspots); }
   spawnEnemies(s, true);
   return s;
 }

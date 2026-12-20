@@ -45,7 +45,7 @@ export function newGame(stage, opts = {}) {
     seed: 1000 + stage * 77 + (opts.seed || 0), f: 0, timeF: 0, in: 0, prevIn: 0, pressed: 0,
     ab: Object.assign({}, def.ab, opts.ab || {}),
     p: newPlayer(L.start, opts.maxHp || 5),
-    enemies: [], projs: [], picks: [], beacons: [], signs: [], warns: [], later: [], fx: [],
+    enemies: [], projs: [], picks: [], beacons: [], signs: [], movers: [], warns: [], later: [], fx: [],
     hitstop: 0, shake: 0, arena: null, arenaT: 0, boss: null, bossDone: false, bossDeadT: 0,
     cleared: false, clearT: 0, deaths: 0, shards: 0, shardTotal: 0, relic: false, checkpoint: { x: L.start.x * T + 3, y: (L.start.y + 1) * T - 14 },
     lit: 0, msg: null, darkBoost: 0, god: !!opts.god, hard: !!opts.hard, lastShotVx: 0, hits: 0, chain: 0, chainT: 0, bestChain: 0,
@@ -56,6 +56,7 @@ export function newGame(stage, opts = {}) {
     else if (sp.ch === 'H') s.picks.push({ kind: 'relic', x: sp.x * T + 2, y: sp.y * T + 2, w: 12, h: 12, t: 0 });
     else if (sp.ch === 'o') s.picks.push({ kind: 'heart', x: sp.x * T + 3, y: sp.y * T + 4, w: 10, h: 10, t: 0 });
     else if (sp.ch === 'L') s.beacons.push({ x: sp.x * T + 2, y: (sp.y + 1) * T - 22, w: 12, h: 22, lit: false, tx: sp.x, ty: sp.y });
+    else if (sp.ch === 'M' || sp.ch === 'N') { const x = sp.x * T, y = sp.y * T; const m = { v: sp.ch === 'N', x0: x, y0: y, x, y, w: 40, h: 6, dx: 0, dy: 0, ph: (sp.x * 13 + sp.y * 7) % 240 }; moverPos(m, 0); s.movers.push(m); }
     else if (sp.ch === 'i') s.signs.push({ x: sp.x * T, y: (sp.y + 1) * T - 14, w: 16, h: 14, text: '' });
   }
   s.signs.sort((a, b) => a.x - b.x).forEach((g, i) => { g.text = def.signs[i] || ''; si++; });
@@ -93,6 +94,7 @@ export function step(s, input) {
   for (let i = s.later.length - 1; i >= 0; i--) { const l = s.later[i]; if (--l.t <= 0) { s.later.splice(i, 1); l.f(); } }
   for (let i = s.warns.length - 1; i >= 0; i--) if (--s.warns[i].t <= 0) s.warns.splice(i, 1);
 
+  updateMovers(s);
   updatePlayer(s);
   updateTiles(s);
   for (const e of s.enemies) if (!e.dead) { if (e.flash > 0) e.flash--; ENEMY[e.type].update(s, e); }
@@ -203,7 +205,9 @@ function updatePlayer(s) {
   }
 
   moveX(s, p);
+  const oldB = p.y + p.h;
   moveY(s, p, p.dropT > 0);
+  landMover(s, p, oldB);
   if (p.bonk && p.dashT === 0) p.jumpHeld = false;
   if (p.onGround) {
     p.coyote = PHYS.coyote; p.airJ = 1; p.dashOk = true;
@@ -256,6 +260,25 @@ export function hurt(s, dmg, srcX, haz) {
   else { p.inv = 75; p.hurtT = 16; p.vx = (cx(p) < srcX ? -1 : 1) * 2.8; p.vy = -3; }
 }
 
+// 動く足場: 上からだけ乗れる板。ゆっくり行き来し、乗っている者を運ぶ
+function moverPos(m, t) { const k = Math.sin((t + m.ph) * Math.PI * 2 / 240); m.x = m.v ? m.x0 : m.x0 + k * 44; m.y = m.v ? m.y0 + k * 36 : m.y0; }
+function updateMovers(s) {
+  const p = s.p, t = s.f;
+  for (const m of s.movers) { const ox = m.x, oy = m.y; moverPos(m, t); m.dx = m.x - ox; m.dy = m.y - oy; }
+  if (p.mover && !p.deadT && !p.hazT) { const m = p.mover; const vx = p.vx; p.vx = m.dx; moveX(s, p); p.vx = vx; p.y = m.y - p.h; }
+}
+function landMover(s, p, oldB) {
+  p.mover = null;
+  if (p.onGround || p.vy < 0 || p.dropT > 0) return;
+  for (const m of s.movers) {
+    if (p.x + p.w <= m.x + 1 || p.x >= m.x + m.w - 1) continue;
+    const top = m.y;
+    if (oldB <= top + 1.5 + Math.max(0, -m.dy) && p.y + p.h >= top - 0.01) {
+      p.y = top - p.h; p.vy = 0; p.onGround = true; p.groundCode = TL.ONEWAY; p.groundRow = -99; p.mover = m;
+      return;
+    }
+  }
+}
 function respawn(s) {
   const p = s.p, c = s.checkpoint;
   const np = newPlayer({ x: 0, y: 0 }, p.maxHp);

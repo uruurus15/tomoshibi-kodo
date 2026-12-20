@@ -229,6 +229,18 @@ export function createRenderer(canvas) {
     for (const g of s.signs) drawSign(g, s);
     // 予兆
     for (const w of s.warns) drawWarn(w);
+    // 動く足場
+    for (const m of s.movers) {
+      const X = Math.round(m.x), Y = Math.round(m.y);
+      ctx.fillStyle = 'rgba(255,200,120,0.12)'; ctx.fillRect(X + 2, Y + 7, m.w - 4, 3);
+      ctx.fillStyle = '#6a4a2a'; ctx.fillRect(X, Y, m.w, 6);
+      ctx.fillStyle = '#8a6a3a'; ctx.fillRect(X, Y, m.w, 2);
+      ctx.fillStyle = '#3a2818'; for (let i = 8; i < m.w; i += 10) ctx.fillRect(X + i, Y + 2, 1, 4);
+      ctx.fillStyle = '#ffcf6a'; ctx.fillRect(X + 2, Y + 3, 2, 2); ctx.fillRect(X + m.w - 4, Y + 3, 2, 2);
+      // 吊り鎖（縦に動く足場）／ 横の行き来を示す小さな灯
+      if (m.v) { ctx.fillStyle = 'rgba(160,150,130,0.55)'; for (let yy = Y - 4; yy > Y - 40; yy -= 4) { ctx.fillRect(X + 4, yy, 1, 2); ctx.fillRect(X + m.w - 5, yy, 1, 2); } }
+      else { ctx.fillStyle = 'rgba(255,207,106,0.25)'; ctx.fillRect(Math.round(m.x0 - 44 + m.w / 2), Math.round(m.y0 + 12), 88, 1); }
+    }
     // 拾い物
     for (const k of s.picks) drawPick(k);
     // 敵

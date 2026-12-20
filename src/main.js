@@ -291,7 +291,9 @@ const DT = 1000 / 60, SLOW_K = 0.7; // ゆっくりモードは 7割の速さ
 function frame(t) {
   requestAnimationFrame(frame);
   if (!lastT) lastT = t;
-  acc += Math.min(100, t - lastT) * (save.slow && !demo ? SLOW_K : 1); lastT = t;
+  // ボスにとどめを刺した直後はゆっくり（bossDeadT 0〜24 は 0.25倍、そこから 50 までにだんだん元へ）
+  const bd = s && s.bossDone && !demo ? s.bossDeadT : 999, fin = bd < 24 ? 0.25 : bd < 50 ? 0.25 + (bd - 24) / 26 * 0.75 : 1;
+  acc += Math.min(100, t - lastT) * (save.slow && !demo ? SLOW_K : 1) * fin; lastT = t;
   let n = 0;
   while (acc >= DT && n < 5) {
     acc -= DT; n++;

@@ -291,6 +291,26 @@ export function createRenderer(canvas) {
     drawAmbient(s, ox, oy);
     // ボス退治後の白い光
     if (s.bossDone && s.bossDeadT > 78 && s.bossDeadT < 110) { ctx.fillStyle = `rgba(255,250,235,${(1 - (s.bossDeadT - 78) / 32) * 0.8})`; ctx.fillRect(0, 0, VW, VH); }
+    // とどめの一瞬: 光の筋と「鎮めた」
+    if (s.bossDone && s.boss) {
+      const d = s.bossDeadT, b = s.boss, bx = b.x + b.w / 2 - cam.x, by = b.y + b.h / 2 - cam.y;
+      if (d < 40) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(Math.round(bx), Math.round(by)); ctx.rotate(d * 0.015);
+        const al = (1 - d / 40) * 0.32;
+        for (let i = 0; i < 12; i++) { ctx.rotate(6.28 / 12); ctx.fillStyle = `rgba(255,215,140,${al})`; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(420, -9); ctx.lineTo(420, 9); ctx.closePath(); ctx.fill(); }
+        ctx.restore();
+      }
+      if (d > 84 && d < 170) {
+        const k = Math.min(1, (d - 84) / 10), out = d > 150 ? (d - 150) / 20 : 0;
+        ctx.globalAlpha = Math.max(0, 1 - out);
+        ctx.fillStyle = 'rgba(8,6,16,0.5)'; ctx.fillRect(0, VH / 2 - 22 * k, VW, 44 * k);
+        ctx.font = `bold ${Math.round(28 + (1 - k) * 16)}px serif`; ctx.textAlign = 'center';
+        ctx.fillStyle = '#000'; ctx.fillText('鎮めた', VW / 2 + 2, VH / 2 + 12);
+        ctx.fillStyle = '#ffe0a0'; ctx.fillText('鎮めた', VW / 2, VH / 2 + 10);
+        ctx.font = '9px sans-serif'; ctx.fillStyle = '#e8d8b8'; ctx.fillText(b.name || '', VW / 2, VH / 2 - 14);
+        ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+      }
+    }
     // 死亡・トゲからの戻り
     const p = s.p;
     if (p.deadT > 0) { ctx.fillStyle = `rgba(0,0,0,${clamp((90 - p.deadT) / 50, 0, 1) * (p.deadT < 20 ? p.deadT / 20 : 1)})`; ctx.fillRect(0, 0, VW, VH); }

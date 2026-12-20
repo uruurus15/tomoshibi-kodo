@@ -249,6 +249,7 @@ export function createRenderer(canvas) {
     for (const q of parts) if (q.add) drawPart(q);
     // 液体・溶岩のにじみ
     ctx.restore();
+    drawAmbient(s, ox, oy);
     // ボス退治後の白い光
     if (s.bossDone && s.bossDeadT > 78 && s.bossDeadT < 110) { ctx.fillStyle = `rgba(255,250,235,${(1 - (s.bossDeadT - 78) / 32) * 0.8})`; ctx.fillRect(0, 0, VW, VH); }
     // 死亡・トゲからの戻り
@@ -256,6 +257,28 @@ export function createRenderer(canvas) {
     if (p.deadT > 0) { ctx.fillStyle = `rgba(0,0,0,${clamp((90 - p.deadT) / 50, 0, 1) * (p.deadT < 20 ? p.deadT / 20 : 1)})`; ctx.fillRect(0, 0, VW, VH); }
     if (p.hazT > 0) { ctx.fillStyle = `rgba(0,0,0,${p.hazT > 13 ? (26 - p.hazT) / 13 : p.hazT / 13})`; ctx.fillRect(0, 0, VW, VH); }
     if (hud) drawHud(s);
+  }
+
+  // 漂う粒: 画面の少し外までを輪にして、カメラより遅く動かす（奥行き）
+  const AMB = { moss: { n: 34, col: [170, 230, 120], vy: -0.12, sway: 0.25, size: 1, a: 0.45, par: 0.7 },
+    crystal: { n: 40, col: [190, 235, 255], vy: 0.02, sway: 0.08, size: 1, a: 0.6, par: 0.55, twinkle: true },
+    forge: { n: 60, col: [255, 150, 60], vy: -0.45, sway: 0.4, size: 1, a: 0.7, par: 0.85 },
+    abyss: { n: 30, col: [120, 255, 230], vy: 0.08, sway: 0.15, size: 1, a: 0.35, par: 0.5, twinkle: true } };
+  let amb = [], ambFor = null;
+  function drawAmbient(s, ox, oy) {
+    const A = AMB[s.def.theme]; if (!A) return;
+    const AW = VW + 60, AH = VH + 60;
+    if (ambFor !== s.def.theme) { ambFor = s.def.theme; amb = []; for (let i = 0; i < A.n; i++) amb.push({ x: Math.random() * AW, y: Math.random() * AH, ph: Math.random() * 6.28, sp: 0.6 + Math.random() * 0.8, big: Math.random() < 0.3 }); }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const q of amb) {
+      q.y += A.vy * q.sp; q.ph += 0.03 * q.sp; q.x += Math.sin(q.ph) * A.sway * 0.3;
+      const sx = (((q.x - ox * A.par) % AW) + AW) % AW - 30, sy = (((q.y - oy * A.par) % AH) + AH) % AH - 30;
+      const al = A.a * (A.twinkle ? 0.35 + 0.65 * Math.max(0, Math.sin(q.ph * 2.3)) : 1) * (q.big ? 1 : 0.7);
+      const [r, g, b] = A.col, sz = A.size + (q.big ? 1 : 0);
+      if (q.big) { ctx.fillStyle = `rgba(${r},${g},${b},${al * 0.25})`; ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 4, 4); }
+      ctx.fillStyle = `rgba(${r},${g},${b},${al})`; ctx.fillRect(Math.round(sx), Math.round(sy), sz, sz);
+    }
+    ctx.restore();
   }
 
   function drawDynTiles(s, ox, oy) {

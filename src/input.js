@@ -36,7 +36,7 @@ function pollPad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let b = 0;
   for (const p of pads) {
-    if (!p) continue;
+    if (!p || p.mapping !== 'standard') continue; // マイク付きスピーカーなどがパッドとして見えることがある
     const bt = i => p.buttons[i] && p.buttons[i].pressed;
     const ax = p.axes || [];
     if (bt(14) || ax[0] < -0.4) b |= K.L;

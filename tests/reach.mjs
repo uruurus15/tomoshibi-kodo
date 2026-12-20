@@ -2,9 +2,11 @@
 import { newGame, step, K, T } from '../src/sim.js';
 import { boxSolid } from '../src/core.js';
 
-function macros(ab) {
+function macros(ab, drafts) {
   const M = [];
   const D = d => (d > 0 ? K.R : d < 0 ? K.L : 0);
+  // 上昇気流: 入って上まで運ばれ、しばらくしてから横へ抜ける
+  if (drafts) for (const d of [-1, 1]) for (const n of [6, 16, 40]) for (const d2 of [-1, 1]) M.push(f => (f < n ? D(d) : f < 160 ? 0 : D(d2)));
   for (const d of [-1, 1]) for (const n of [6, 16, 40]) M.push(f => (f < n ? D(d) : 0));
   M.push(f => (f < 2 ? K.D | K.J : 0)); // 足場から降りる
   for (const d of [-1, 0, 1]) for (const h of [3, 8, 22]) for (const m of [0, 10, 24, 60]) {
@@ -69,7 +71,7 @@ export function reach(stage, opts = {}) {
   const picks = s.picks.filter(k => k.kind === 'shard' || k.kind === 'relic').map(k => ({ ...k, got: false }));
   s.picks = []; s.beacons = [];
   const p = s.p;
-  const M = macros(s.ab);
+  const M = macros(s.ab, s.drafts && s.drafts.length > 0);
   const seen = new Set();
   const queue = [{ x: p.x, y: p.y }];
   const key = (x, y) => Math.round(x / 6) + ',' + Math.round(y);

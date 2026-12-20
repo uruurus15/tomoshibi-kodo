@@ -45,7 +45,7 @@ export function newGame(stage, opts = {}) {
     seed: 1000 + stage * 77 + (opts.seed || 0), f: 0, timeF: 0, in: 0, prevIn: 0, pressed: 0,
     ab: Object.assign({}, def.ab, opts.ab || {}),
     p: newPlayer(L.start, opts.maxHp || 5),
-    enemies: [], projs: [], picks: [], beacons: [], signs: [], movers: [], warns: [], later: [], fx: [],
+    enemies: [], projs: [], picks: [], beacons: [], signs: [], movers: [], drafts: [], warns: [], later: [], fx: [],
     hitstop: 0, shake: 0, arena: null, arenaT: 0, boss: null, bossDone: false, bossDeadT: 0,
     cleared: false, clearT: 0, deaths: 0, shards: 0, shardTotal: 0, relic: false, checkpoint: { x: L.start.x * T + 3, y: (L.start.y + 1) * T - 14 },
     lit: 0, msg: null, darkBoost: 0, god: !!opts.god, hard: !!opts.hard, lastShotVx: 0, hits: 0, chain: 0, chainT: 0, bestChain: 0,
@@ -57,6 +57,10 @@ export function newGame(stage, opts = {}) {
     else if (sp.ch === 'o') s.picks.push({ kind: 'heart', x: sp.x * T + 3, y: sp.y * T + 4, w: 10, h: 10, t: 0 });
     else if (sp.ch === 'L') s.beacons.push({ x: sp.x * T + 2, y: (sp.y + 1) * T - 22, w: 12, h: 22, lit: false, tx: sp.x, ty: sp.y });
     else if (sp.ch === 'M' || sp.ch === 'N') { const x = sp.x * T, y = sp.y * T; const m = { v: sp.ch === 'N', x0: x, y0: y, x, y, w: 40, h: 6, dx: 0, dy: 0, ph: (sp.x * 13 + sp.y * 7) % 240 }; moverPos(m, 0); s.movers.push(m); }
+    else if (sp.ch === 'U') { // 上昇気流: この升から上へ、岩にぶつかるまで
+      let ty = sp.y; while (ty > 0 && !isSolid(s, sp.x, ty - 1)) ty--;
+      s.drafts.push({ x: sp.x * T - 4, w: T + 8, top: ty * T, bot: (sp.y + 1) * T });
+    }
     else if (sp.ch === 'i') s.signs.push({ x: sp.x * T, y: (sp.y + 1) * T - 14, w: 16, h: 14, text: '' });
   }
   s.signs.sort((a, b) => a.x - b.x).forEach((g, i) => { g.text = def.signs[i] || ''; si++; });
@@ -180,6 +184,15 @@ function updatePlayer(s) {
       const g = (p.vy < 0 && (((I & K.J) && p.jumpHeld) || p.boost)) ? PHYS.g : PHYS.gFall;
       if (p.vy >= 0) p.boost = false;
       p.vy = Math.min(p.vy + g, PHYS.maxFall);
+      // 上昇気流: 柱の中では吹き上げられる（上の端に近いほど弱く、ふわっと浮く）
+      p.inDraft = false;
+      for (const d of s.drafts) {
+        const pc = p.x + p.w / 2;
+        if (pc < d.x || pc > d.x + d.w || p.y + p.h < d.top || p.y > d.bot) continue;
+        const k = Math.min(1, (p.y - d.top) / 40);
+        p.vy = Math.max(p.vy - 0.42 - 0.55 * k, -3.4 * Math.max(0.25, k)); p.inDraft = true; p.dashOk = true;
+        if (s.f % 5 === 0) fx(s, 'draft', {});
+      }
       // 壁はりつき
       p.wall = 0;
       if (ab.wall && !p.onGround && p.hurtT === 0) {

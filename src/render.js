@@ -146,6 +146,7 @@ export function createRenderer(canvas) {
       case 'jumpDust': case 'landDust': for (let i = 0; i < 5; i++) P({ x: cx(p) + (Math.random() - 0.5) * 10, y: p.y + p.h, vx: (Math.random() - 0.5) * 1.2, vy: -Math.random() * 0.6, life: 18, color: 'rgba(210,210,200,0.7)', size: 2 }); break;
       case 'djump': for (let i = 0; i < 8; i++) { const a = Math.PI * (0.2 + i / 10); P({ x: cx(p), y: p.y + p.h, vx: Math.cos(a) * 1.4, vy: Math.sin(a) * 0.6 + 0.4, life: 18, color: rgba(theme.glow, 0.9), size: 2, add: true }); } break;
       case 'wallKick': for (let i = 0; i < 5; i++) P({ x: e.dir > 0 ? p.x + p.w : p.x, y: cy(p), vx: -e.dir * Math.random() * 1.5, vy: (Math.random() - 0.5) * 1.5, life: 16, color: 'rgba(220,220,210,0.7)' }); break;
+      case 'draft': P({ x: p.x + Math.random() * p.w, y: p.y + p.h, vy: -1.2, life: 16, color: 'rgba(210,240,255,0.6)' }); break;
       case 'wallDust': P({ x: p.wall > 0 ? p.x + p.w : p.x, y: p.y + 4, vy: 0.4, life: 14, color: 'rgba(210,210,200,0.5)' }); break;
       case 'after': after.push({ x: p.x, y: p.y, face: p.face, t: 12 }); break;
       case 'spring': burst(cx(p), p.y + p.h, 8, rgba(theme.glow, 0.9), 2, 20, 0.05, 2, true); break;
@@ -229,6 +230,19 @@ export function createRenderer(canvas) {
     for (const g of s.signs) drawSign(g, s);
     // 予兆
     for (const w of s.warns) drawWarn(w);
+    // 上昇気流（青白い柱と、上っていく筋）
+    for (const d of s.drafts || []) {
+      const gr = ctx.createLinearGradient(0, d.top, 0, d.bot);
+      gr.addColorStop(0, 'rgba(160,220,255,0)'); gr.addColorStop(0.3, 'rgba(160,220,255,0.07)'); gr.addColorStop(1, 'rgba(160,220,255,0.18)');
+      ctx.fillStyle = gr; ctx.fillRect(d.x + 3, d.top, d.w - 6, d.bot - d.top);
+      const H = d.bot - d.top;
+      for (let i = 0; i < 7; i++) {
+        const ph = ((frame * (1.6 + (i % 3) * 0.5) + i * 37) % H), y = d.bot - ph, x = d.x + 5 + ((i * 7) % (d.w - 10)) + Math.sin((frame + i * 20) * 0.08) * 2;
+        ctx.fillStyle = 'rgba(210,240,255,' + (0.5 * Math.min(1, (H - ph) / 40) * Math.min(1, ph / 20)) + ')'; ctx.fillRect(Math.round(x), Math.round(y), 1, 6);
+      }
+      ctx.fillStyle = 'rgba(200,235,255,0.35)'; ctx.fillRect(d.x + 2, d.bot - 2, d.w - 4, 2); // 吹き出し口
+      ctx.fillStyle = '#5a6a7a'; ctx.fillRect(d.x + 1, d.bot - 3, 3, 3); ctx.fillRect(d.x + d.w - 4, d.bot - 3, 3, 3);
+    }
     // 動く足場
     for (const m of s.movers) {
       const X = Math.round(m.x), Y = Math.round(m.y);

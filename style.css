@@ -71,3 +71,5 @@ button { font: inherit; }
 #touch button.on { background: rgba(255,210,120,0.35); }
 .tl { left: 0.6em; bottom: 2.2em; } .tr { left: 5.2em; bottom: 2.2em; } .tu { left: 2.9em; bottom: 5.4em; } .td { left: 2.9em; bottom: -0.6em; }
 .tj { right: 0.6em; bottom: 1.4em; } .tx { right: 4.8em; bottom: 0.8em; } .ts { right: 1.4em; bottom: 5.4em; } .ta { right: 5.6em; bottom: 4.8em; }
+
+.ghostrec { color: #a0f0ff; font-size: 0.85em; }

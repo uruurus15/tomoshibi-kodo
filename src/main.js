@@ -46,10 +46,22 @@ function startDemo() {
   R.resetLevel(s);
 }
 
+// 影: 4フレームごとの位置 [x, y, 向き]。いちばん速い時間の記録だけを残す
+const GHOST_EVERY = 4;
+let rec = [];
+function loadGhost(id) { try { const o = JSON.parse(localStorage.getItem('tomoshibi.ghost.' + id) || 'null'); return o && o.pts ? o : null; } catch (e) { return null; } }
+function saveGhost(id, time) {
+  const old = loadGhost(id);
+  if (old && old.time <= time) return false;
+  try { localStorage.setItem('tomoshibi.ghost.' + id, JSON.stringify({ time, pts: rec })); } catch (e) { return false; }
+  return true;
+}
 function startStage(i) {
   audio.unlock();
   demo = false; shownBoss = false;
   s = newGame(i, { maxHp: 5 });
+  rec = [];
+  s.ghost = loadGhost(LEVELS[i].id);
   R.resetLevel(s);
   show('play');
   banner(`ステージ ${i + 1}`, LEVELS[i].name);
@@ -79,6 +91,7 @@ function buildSelect() {
 
 function showResult() {
   const r = result(s), L = s.def;
+  const ghostNew = saveGhost(L.id, r.time);
   const prev = save.best[L.id];
   const better = !prev || 'SABC'.indexOf(r.rank) < 'SABC'.indexOf(prev.rank) || ('SABC'.indexOf(r.rank) === 'SABC'.indexOf(prev.rank) && r.time < prev.time);
   if (better) save.best[L.id] = r;
@@ -97,6 +110,7 @@ function showResult() {
       <tr><th>いちばん長い連撃</th><td>${r.bestChain || 0}</td></tr>
     </table>
     ${better && prev ? '<div class="newrec">自己ベスト更新！</div>' : ''}
+    ${ghostNew ? '<div class="newrec ghostrec">いちばん速い走りを「影」として残した。次から影がいっしょに走る</div>' : ''}
     ${rw ? `<div class="reward">新しい力 <b>「${rw.name}」</b><br><small>${rw.how}（次のステージから使える）</small></div>` : ''}`;
   const next = $('res-next');
   next.style.display = s.stage < LEVELS.length - 1 ? '' : 'none';
@@ -159,6 +173,7 @@ function frame(t) {
 function tickGame() {
   const inp = demo ? 0 : readInput();
   step(s, inp);
+  if (!demo && !s.bossDone && s.timeF % GHOST_EVERY === 0) rec.push(Math.round(s.p.x), Math.round(s.p.y), s.p.face);
   for (const e of s.fx) { if (e.t === 'snd') { if (!demo) audio.play(e.n, e.v); } else R.onFx(s, e); }
   R.tick(s);
   if (!demo) {

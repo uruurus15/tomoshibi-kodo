@@ -232,6 +232,15 @@ export function createRenderer(canvas) {
     // 敵
     for (const e of s.enemies) if (!e.dead) drawEnemy(e, s);
     if (s.boss && (s.arenaT > 40 || s.bossDone)) drawBoss(s.boss, s);
+    // 影（いちばん速かった走り）
+    if (s.ghost && !s.bossDone) {
+      const gi = Math.floor(s.timeF / 4) * 3, pts = s.ghost.pts;
+      if (gi + 2 < pts.length) {
+        const gx = pts[gi], gy = pts[gi + 1], gf = pts[gi + 2];
+        ctx.globalAlpha = 0.38; drawPlayerBody({ x: gx, y: gy, face: gf, ghost: true }, s, true); ctx.globalAlpha = 1;
+        if (Math.abs(gx - s.p.x) > 30) { ctx.fillStyle = 'rgba(160,240,255,0.6)'; ctx.font = '7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('影', gx + 5, gy - 4); ctx.textAlign = 'left'; }
+      }
+    }
     // 残像とプレイヤー
     for (const a of after) { ctx.globalAlpha = a.t / 24; drawPlayerBody({ x: a.x, y: a.y, face: a.face, ghost: true }, s, true); }
     ctx.globalAlpha = 1;

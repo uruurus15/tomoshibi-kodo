@@ -93,4 +93,5 @@ for (let i = 0; i < LEVELS.length; i++) {
 }
 
 console.log(ng ? `\n${ng} NG` : '\nall OK');
-process.exit(ng ? 1 : 0);
+await import('./render-smoke.mjs'); // 描画が止まらないか（偽の canvas）
+process.exit(ng || process.exitCode ? 1 : 0);

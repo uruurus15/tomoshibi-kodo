@@ -22,3 +22,4 @@
 - 2026.12.21g: 結果の演出（#res-body.reveal）: 行が0.2秒ずつ順に出て小さな音、1.35秒で印(ランク)がドンと押され画面が揺れる、灯籠(.lant)が浮かぶ（S 14・A 9・ほか 5）。__tm.showResult を出した（裏のタブでは rAF が止まるので確認用）。
 - 2026.12.21h: 上昇気流 U（s.drafts: その升から上の岩まで、幅 T+8）。柱の中では vy を上へ（上端40pxで弱まりふわっと浮く）、ダッシュが戻る、fx draft。render は青白い柱と上る筋・吹き出し口。ステージ2 の最初の区画（S2.A）の床 col22 に U、天井のくぼみ row2 col22 に欠片（SHARD_ALL 31→32）。tests/reach.mjs に「入って160フレーム待って横へ抜ける」型を足した（drafts がある面だけ）。
 - 2026.12.21i: 灯返し（hittable の敵の弾を横斬り atkDir s で斬ると from player・金の弾として跳ね返る: 速さ max(2.6,今)×1.35、dmg2、90フレーム、hitstop4、音 clang、fx reflect、s.reflects）。上・下斬りは今までどおり消す。spitter の唾と puff の胞子を hittable に（前は闇の主の追ってくる玉だけ）。render drawProj は q.refl で金の光と尾。
+- 2026.12.21: tests/render-smoke.mjs（tests/fakecanvas.mjs の偽の canvas に、ボットやでたらめな操作で進めながら描く。参照エラーや undefined の読み出しで止まらないかを見る）。test.js の最後で呼ぶ。にわもりで ししおどしの庭の描画が止まっていた不具合（SHISHI_R の import 忘れ）を受けて足した。この時点では不具合なし。

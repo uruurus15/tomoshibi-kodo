@@ -77,3 +77,5 @@ button { font: inherit; }
 #b-hard.on { background: rgba(110,20,30,0.95); border-color: #ff7070; box-shadow: 0 0 12px rgba(255,80,80,0.45); }
 #scr-select.hard h2 { color: #ff9a8a; }
 #scr-select.hard .stage { border-color: #8a2a2a; }
+
+.stage.dawn { border-left: 4px solid #e89a60; }

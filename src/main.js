@@ -17,6 +17,8 @@ let save = loadSave();
 let shownBoss = false;
 
 function loadSave() { try { return Object.assign({ unlocked: 1, best: {}, hardBest: {} }, JSON.parse(localStorage.getItem('tomoshibi.save') || '{}')); } catch (e) { return { unlocked: 1, best: {} }; } }
+// ステージが増えたとき: もう全部抜けた人には新しいステージも開ける
+if (save.cleared) save.unlocked = Math.max(save.unlocked, LEVELS.length);
 function writeSave() { try { localStorage.setItem('tomoshibi.save', JSON.stringify(save)); } catch (e) { /* 無視 */ } }
 
 // ---------- 画面の大きさ ----------

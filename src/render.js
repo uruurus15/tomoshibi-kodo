@@ -6,6 +6,7 @@ export const THEMES = {
   moss: { sky: ['#10161c', '#1c2826'], rock: '#3a3d45', rock2: '#2c2e36', spot: '#45495a', edge: '#23242b', top: '#5f8f45', top2: '#97c463', liquid: 'rgba(70,140,90,0.82)', liquidTop: '#8fe0a8', far: '#18211f', mid: '#202b28', glow: [255, 220, 150], amb: [150, 200, 130], plank: '#7a5a3a', particle: '#cfe8a0' },
   crystal: { sky: ['#080c1c', '#141d38'], rock: '#283050', rock2: '#1d2340', spot: '#343e66', edge: '#141832', top: '#4fb8f0', top2: '#bff2ff', liquid: 'rgba(50,110,190,0.82)', liquidTop: '#9fe0ff', far: '#0f1630', mid: '#162040', glow: [190, 235, 255], amb: [110, 180, 255], plank: '#5a6a9a', particle: '#bff2ff' },
   forge: { sky: ['#160909', '#2a130e'], rock: '#3a2925', rock2: '#2a1d1a', spot: '#4a3530', edge: '#1a100e', top: '#b8582a', top2: '#ffb050', liquid: 'rgba(255,90,20,0.95)', liquidTop: '#ffe070', far: '#220f0c', mid: '#2e1611', glow: [255, 180, 110], amb: [255, 120, 60], plank: '#6a4a3a', particle: '#ffb050' },
+  dawn: { sky: ['#1e1430', '#5a3448'], rock: '#463848', rock2: '#382a3a', spot: '#584658', edge: '#24182a', top: '#e89a60', top2: '#ffd8a0', liquid: 'rgba(90,130,210,0.82)', liquidTop: '#c8e0ff', far: '#2a1c30', mid: '#382438', glow: [255, 215, 170], amb: [255, 170, 140], plank: '#7a5a4a', particle: '#ffd8b0' },
   abyss: { sky: ['#06050b', '#100c1a'], rock: '#221e31', rock2: '#18152a', spot: '#2c2742', edge: '#0d0b16', top: '#3fbfb0', top2: '#9ffff0', liquid: 'rgba(80,50,150,0.85)', liquidTop: '#b49aff', far: '#0c0a16', mid: '#141026', glow: [200, 255, 240], amb: [120, 255, 230], plank: '#4a4566', particle: '#9ffff0' },
 };
 
@@ -273,7 +274,8 @@ export function createRenderer(canvas) {
   const AMB = { moss: { n: 34, col: [170, 230, 120], vy: -0.12, sway: 0.25, size: 1, a: 0.45, par: 0.7 },
     crystal: { n: 40, col: [190, 235, 255], vy: 0.02, sway: 0.08, size: 1, a: 0.6, par: 0.55, twinkle: true },
     forge: { n: 60, col: [255, 150, 60], vy: -0.45, sway: 0.4, size: 1, a: 0.7, par: 0.85 },
-    abyss: { n: 30, col: [120, 255, 230], vy: 0.08, sway: 0.15, size: 1, a: 0.35, par: 0.5, twinkle: true } };
+    abyss: { n: 30, col: [120, 255, 230], vy: 0.08, sway: 0.15, size: 1, a: 0.35, par: 0.5, twinkle: true },
+    dawn: { n: 40, col: [255, 200, 150], vy: -0.18, sway: 0.3, size: 1, a: 0.5, par: 0.65, twinkle: true } };
   let amb = [], ambFor = null;
   function drawAmbient(s, ox, oy) {
     const A = AMB[s.def.theme]; if (!A) return;
@@ -605,6 +607,23 @@ export function createRenderer(canvas) {
         if (b.tired) { ctx.fillStyle = 'rgba(200,200,200,0.5)'; ctx.fillRect(X + 18 + Math.sin(frame * 0.2) * 4, Y - 6 - (frame % 20) / 3, 3, 3); }
         break;
       }
+      case 'shade': { // 灯守の影: 灯守と同じ形の黒い影。目と灯だけ赤い
+        const dash = b.state === 'dash';
+        const ga = ctx.globalAlpha;
+        if (dash) for (let i = 1; i <= 4; i++) { ctx.globalAlpha = ga * 0.18 * (5 - i) / 4; ctx.fillStyle = '#20102a'; ctx.fillRect(X - b.vx * i * 2, Y + 4, b.w, b.h - 4); }
+        ctx.globalAlpha = ga;
+        const bob = Math.round(Math.sin(frame * 0.08) * 2);
+        ctx.fillStyle = C('#1a1020'); ctx.fillRect(X + 2, Y + 8 + bob, b.w - 4, b.h - 8);
+        ctx.fillStyle = C('#241830'); ctx.beginPath(); ctx.arc(X + b.w / 2, Y + 7 + bob, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = C('#100818'); ctx.fillRect(X + 1, Y + 1 + bob, b.w - 2, 4); ctx.fillRect(X + b.w / 2 - 2, Y - 2 + bob, 4, 3);
+        for (let i = 0; i < 3; i++) { const fl = Math.sin(frame * 0.3 + i * 2) * 1.5; ctx.fillStyle = C('rgba(40,20,50,0.7)'); ctx.fillRect(X + 3 + i * 4, Y + b.h - 2 + bob + fl, 3, 4); }
+        ctx.fillStyle = b.flash > 0 ? '#fff' : '#ff4050'; ctx.fillRect(X + b.w / 2 + (f > 0 ? 1 : -4), Y + 6 + bob, 2, 2); ctx.fillRect(X + b.w / 2 + (f > 0 ? 4 : -1), Y + 6 + bob, 2, 2);
+        const lx = f > 0 ? X + b.w + 1 : X - 7, ly = Y + 12 + bob;
+        ctx.fillStyle = '#3a2a3a'; ctx.fillRect(lx + 2, ly - 3, 2, 3);
+        ctx.fillStyle = b.hp <= b.maxHp / 2 ? '#ff5040' : '#c04070'; ctx.fillRect(lx, ly, 6, 7);
+        ctx.fillStyle = '#ffd0c0'; ctx.fillRect(lx + 2, ly + 2, 2, 3);
+        break;
+      }
       case 'eater': {
         const t = frame;
         const halo = ctx.createRadialGradient(X + 18, Y + 18, 10, X + 18, Y + 18, 34);
@@ -699,6 +718,7 @@ export function createRenderer(canvas) {
       if (b.type === 'golem') L(cx(b), b.y + 19, 70, 0.8);
       else if (b.type === 'moth') L(cx(b), cy(b), 60, 0.6);
       else if (b.type === 'eater') L(cx(b), cy(b), 72, 0.75 * (b.alpha || 0));
+      else if (b.type === 'shade') L(cx(b), cy(b), 46, 0.5);
       else L(cx(b), cy(b), 50, 0.5);
     }
     // 液体（溶岩・水晶の光）

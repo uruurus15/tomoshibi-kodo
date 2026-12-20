@@ -279,6 +279,54 @@ export const BOSS = {
   },
 };
 
+// ステージ5の主: 灯守の影（灯守の動きをまねる。横一文字の突進・灯弾の扇・二段目は火の雨）
+BOSS.shade = {
+  name: '灯守の影', sub: '夜明けの帰り道に立つもの', hp: 34, w: 16, h: 24, fly: true,
+  init(s, b) { b.state = 'move'; b.t = 50; b.tx = b.x; b.ty = b.y - 30; },
+  update(s, b) {
+    const A = s.arena, p = s.p, ph2 = b.hp <= b.maxHp / 2;
+    b.t--; b.harm = true;
+    switch (b.state) {
+      case 'move': {
+        const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy), sp = ph2 ? 2.2 : 1.7;
+        if (d > 2) { b.x += dx / d * Math.min(sp, d); b.y += dy / d * Math.min(sp, d); }
+        b.face = sign(cx(p) - cx(b)) || 1;
+        if (b.t <= 0) {
+          const r = rnd(s);
+          if (r < 0.38) { b.state = 'dashPrep'; b.t = 42; b.dy = clamp(p.y + 2, A.top + 30, A.floor - b.h - 2); const left = cx(p) > (A.x0 + A.x1) / 2; b.side = left ? -1 : 1; warn(s, A.x0, b.dy + b.h / 2 - 5, A.x1 - A.x0, 10, 42, 'beam'); snd(s, 'charge'); }
+          else if (r < 0.72 || !ph2) { b.state = 'fanPrep'; b.t = 26; fx(s, 'charge', { x: cx(b), y: cy(b), big: true }); }
+          else { b.state = 'rain'; b.t = 46; }
+        }
+        break;
+      }
+      case 'dashPrep': // 端へ移ってから横一文字に駆け抜ける
+        b.x += ((b.side < 0 ? A.x0 + 6 : A.x1 - 6 - b.w) - b.x) * 0.2; b.y += (b.dy - b.y) * 0.2;
+        if (b.t <= 0) { b.state = 'dash'; b.t = 70; b.vx = -b.side * (ph2 ? 7 : 6); b.face = sign(b.vx); snd(s, 'whoosh'); s.shake = 6; }
+        break;
+      case 'dash':
+        b.x += b.vx;
+        if (b.t % 6 === 0 && ph2) shoot(s, { x: cx(b), y: cy(b), w: 10, h: 10, vy: 1.2, grav: 0.12, kind: 'fire', life: 120 });
+        if (b.x < A.x0 + 4 || b.x + b.w > A.x1 - 4 || b.t <= 0) { b.vx = 0; b.state = 'move'; b.t = 46; newSpot(s, b); }
+        break;
+      case 'fanPrep':
+        if (b.t <= 0) {
+          const n = ph2 ? 7 : 5, base = Math.atan2(cy(p) - cy(b), cx(p) - cx(b));
+          for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.22; shoot(s, { x: cx(b) - 5, y: cy(b) - 5, w: 10, h: 10, vx: Math.cos(a) * 2.4, vy: Math.sin(a) * 2.4, kind: 'fire', life: 200 }); }
+          snd(s, 'shards'); b.state = 'move'; b.t = 48; newSpot(s, b);
+        }
+        break;
+      case 'rain':
+        if (b.t === 40) {
+          const xs = [cx(p)]; while (xs.length < 6) xs.push(A.x0 + 30 + rnd(s) * (A.x1 - A.x0 - 60));
+          for (const x of xs) { warn(s, x - 6, A.top, 12, A.floor - A.top, 40, 'drop'); s.later.push({ t: 40, f: () => shoot(s, { x: x - 5, y: A.top + 6, w: 10, h: 10, vy: 1, grav: 0.3, kind: 'fire', life: 120 }) }); }
+          snd(s, 'chime');
+        }
+        if (b.t <= 0) { b.state = 'move'; b.t = 56; newSpot(s, b); }
+        break;
+    }
+  },
+};
+
 function newSpot(s, b) {
   const A = s.arena;
   b.tx = A.x0 + 40 + rnd(s) * (A.x1 - A.x0 - 80 - b.w);

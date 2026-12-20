@@ -774,6 +774,18 @@ export const LEVELS = [
   },
 ];
 
+// ボスラッシュ: 各ステージのボス部屋の前に、短い控えの間をつける
+function lead(arena) {
+  const open = row => row[0] === '|' && row[1] === '.';
+  let last = 0; arena.forEach((row, y) => { if (open(row)) last = y; });
+  return arena.map((row, y) => !open(row) ? '############' : y === last ? '#..P........' : '#...........');
+}
+export const RUSH = [S1, S2, S3, S4, S5].map((S, i) => ({
+  id: 'rush' + (i + 1), name: LEVELS[i].name, theme: LEVELS[i].theme, dark: Math.min(0.5, LEVELS[i].dark), boss: LEVELS[i].boss, par: 9999,
+  ab: { dash: true, djump: true, wall: true }, reward: null, rush: true, signs: [],
+  rows: join(lead(S.ARENA), S.ARENA.map(r => (r[0] === '|' && r[1] !== '.' ? '#' + r.slice(1) : r))), // 段のある床の門の下はふさぐ
+}));
+
 // 衣装: need = ベスト記録の灯の欠片の合計、relics = 古いランタンの数
 export const COSTUMES = [
   { id: 'teal', name: '灯守の外套', need: 0, coat: '#2f8f8a', shade: '#257570', hood: '#24324a', lamp: '#ffd070' },

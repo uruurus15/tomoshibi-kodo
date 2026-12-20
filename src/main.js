@@ -5,7 +5,7 @@ import { createRenderer } from './render.js';
 import { readInput, onKey, setupTouch } from './input.js';
 import * as audio from './audio.js';
 import { VERSION } from './version.js';
-import { REWARD_TEXT, COSTUMES } from './levels.js';
+import { REWARD_TEXT, COSTUMES, RUSH } from './levels.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -60,6 +60,7 @@ function saveGhost(id, time) {
   return true;
 }
 function startStage(i) {
+  rush = null;
   audio.unlock();
   demo = false; shownBoss = false;
   s = newGame(i, { maxHp: hardMode ? 3 : 5, hard: hardMode });
@@ -70,6 +71,51 @@ function startStage(i) {
   show('play');
   banner(hardMode ? `きびしい坑道 ${i + 1}` : `ステージ ${i + 1}`, LEVELS[i].name);
   acc = 0;
+}
+
+// ---------- ボスラッシュ ----------
+let rush = null; // { k, time }
+const RUSH_HP = 6, RUSH_HEAL = 2;
+function startRush() { rush = { k: 0, time: 0, deaths: 0 }; startRushStage(0, RUSH_HP); }
+function startRushStage(k, hp) {
+  audio.unlock();
+  demo = false; shownBoss = false;
+  rush.k = k;
+  s = newGame(100 + k, { maxHp: RUSH_HP });
+  s.p.hp = Math.min(s.p.maxHp, hp);
+  s.costume = curCostume();
+  rec = []; s.ghost = null;
+  R.resetLevel(s);
+  show('play');
+  banner(`ボスラッシュ ${k + 1} / ${RUSH.length}`, RUSH[k].name + 'の主');
+  acc = 0;
+}
+function rushStep() {
+  if (s.cleared && s.clearT === 30) {
+    rush.time += s.timeF;
+    if (rush.k < RUSH.length - 1) { const hp = Math.min(s.p.maxHp, s.p.hp + RUSH_HEAL); startRushStage(rush.k + 1, hp); }
+    else showRushResult(true);
+  } else if (s.rushFail && !rush.done) { rush.time += s.timeF; showRushResult(false); }
+}
+function showRushResult(won) {
+  rush.done = true;
+  const t = rush.time / 60;
+  let rec = false;
+  if (won) { save.rushWins = (save.rushWins || 0) + 1; if (!save.rushBest || t < save.rushBest) { save.rushBest = t; rec = true; } }
+  else save.rushReach = Math.max(save.rushReach || 0, rush.k + 1);
+  writeSave();
+  $('res-body').innerHTML = `
+    <div class="rtitle">${won ? 'ボスラッシュ 踏破' : 'ボスラッシュ ' + (rush.k + 1) + '体目で力尽きた'}</div>
+    ${won ? '<div class="rank rS">★</div>' : ''}
+    <table>
+      <tr><th>倒した主</th><td>${won ? RUSH.length : rush.k} / ${RUSH.length}</td></tr>
+      <tr><th>時間</th><td>${fmtTime(t)}</td></tr>
+      <tr><th>いちばん速い踏破</th><td>${save.rushBest ? fmtTime(save.rushBest) : 'まだ'}</td></tr>
+    </table>
+    ${rec ? '<div class="newrec">最速記録！</div>' : ''}`;
+  $('res-next').style.display = 'none'; $('res-end').style.display = 'none';
+  show('result');
+  audio.play(won ? 'relic' : 'click');
 }
 
 function banner(small, big) {
@@ -101,6 +147,8 @@ function buildSelect() {
   const box = $('stages'); box.innerHTML = '';
   const hb = $('b-hard');
   hb.style.display = save.cleared ? '' : 'none';
+  $('b-rush').style.display = save.cleared ? '' : 'none';
+  $('b-rush').textContent = 'ボスラッシュ' + (save.rushBest ? '（最速 ' + fmtTime(save.rushBest) + '）' : '');
   hb.textContent = hardMode ? 'きびしい坑道：入る' : 'きびしい坑道：入らない';
   hb.classList.toggle('on', hardMode);
   $('scr-select').classList.toggle('hard', hardMode);
@@ -157,10 +205,11 @@ $('b-hard').onclick = () => { audio.play('click'); hardMode = !hardMode; buildSe
 $('b-sel-back').onclick = () => { audio.play('click'); show('title'); };
 $('b-how-back').onclick = () => { audio.play('click'); show('title'); };
 $('b-resume').onclick = () => { audio.play('click'); show('play'); };
-$('b-retry').onclick = () => { audio.play('click'); startStage(s.stage); };
+$('b-retry').onclick = () => { audio.play('click'); if (rush) startRush(); else startStage(s.stage); };
+$('b-rush').onclick = () => { audio.play('ok'); startRush(); };
 $('b-quit').onclick = () => { audio.play('click'); startDemo(); buildSelect(); show('select'); };
 $('res-next').onclick = () => { audio.play('ok'); startStage(s.stage + 1); };
-$('res-retry').onclick = () => { audio.play('click'); startStage(s.stage); };
+$('res-retry').onclick = () => { audio.play('click'); if (rush) startRush(); else startStage(s.stage); };
 $('res-sel').onclick = () => { audio.play('click'); startDemo(); buildSelect(); show('select'); };
 $('res-end').onclick = () => { audio.play('ok'); show('ending'); };
 $('b-end-title').onclick = () => { audio.play('click'); startDemo(); show('title'); };
@@ -209,7 +258,8 @@ function tickGame() {
   R.tick(s);
   if (!demo) {
     if (s.arena && s.arenaT === 62 && !shownBoss) { shownBoss = true; banner(s.boss.sub || '', s.boss.name); }
-    if (s.cleared && s.clearT === 30) showResult();
+    if (rush) rushStep();
+    else if (s.cleared && s.clearT === 30) showResult();
   }
 }
 

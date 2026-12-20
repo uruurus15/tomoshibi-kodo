@@ -1,6 +1,6 @@
 // node tests/test.js — 地形・到達性・ランダム入力・ボス撃破の検査
 import { newGame, step, K, T, LEVELS } from '../src/sim.js';
-import { CHUNKS } from '../src/levels.js';
+import { CHUNKS, RUSH } from '../src/levels.js';
 import { boxSolid, cx, cy } from '../src/core.js';
 import { reach } from './reach.mjs';
 
@@ -78,6 +78,18 @@ for (let i = 0; i < LEVELS.length; i++) {
     if (!s.cleared) NG('boss', i + 1, 'seed', seed, '倒せない', s.boss && s.boss.hp, '/', s.boss && s.boss.maxHp, 'state', s.boss && s.boss.state);
   }
   console.log(`boss ${i + 1} (${LEVELS[i].boss}): ボット勝利 ${wins}/6, 平均被ダメージ ${(total / 6).toFixed(1)}, 平均 ${(frames / 6 / 60).toFixed(0)}秒`);
+}
+// 5. ボスラッシュ: 控えの間から歩いて入り、主を倒せる
+{
+  let ok = 0, dmg = 0;
+  for (let k = 0; k < RUSH.length; k++) {
+    const s = newGame(100 + k, { maxHp: 999 }), m = {};
+    let f = 0;
+    for (; f < 60 * 240 && !s.cleared && !s.rushFail; f++) step(s, bossBot(s, f, m));
+    if (s.cleared) ok++; else NG('rush', k + 1, '倒せない', s.boss && s.boss.hp);
+    dmg += 999 - s.p.hp;
+  }
+  console.log(`ボスラッシュ: ${ok}/${RUSH.length} 体、ボットの被ダメージ計 ${dmg}`);
 }
 
 console.log(ng ? `\n${ng} NG` : '\nall OK');

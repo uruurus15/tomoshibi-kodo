@@ -1,6 +1,7 @@
 // sim.js — ゲームの進行（60Hz 固定・DOM 非依存）
 import { T, VW, K, PHYS, TL, CH, tileAt, isSolid, overlap, moveX, moveY, touchesHazard, boxSolid, rnd, fx, snd, cx, cy, approach, clamp, shoot, groundBelow } from './core.js';
-import { LEVELS } from './levels.js';
+import { LEVELS, RUSH } from './levels.js';
+const DEF = i => (i >= 100 ? RUSH[i - 100] : LEVELS[i]);
 import { ENEMY, SPAWN_TYPE, makeEnemy } from './enemies.js';
 import { BOSS } from './bosses.js';
 
@@ -25,7 +26,7 @@ export function parseLevel(def) {
 }
 
 const LCACHE = {};
-function level(i) { return LCACHE[i] || (LCACHE[i] = parseLevel(LEVELS[i])); }
+function level(i) { return LCACHE[i] || (LCACHE[i] = parseLevel(DEF(i))); }
 
 function newPlayer(pt, maxHp) {
   return {
@@ -38,7 +39,7 @@ function newPlayer(pt, maxHp) {
 }
 
 export function newGame(stage, opts = {}) {
-  const def = LEVELS[stage], L = level(stage);
+  const def = DEF(stage), L = level(stage);
   const s = {
     stage, def, L, w: L.w, h: L.h, tiles: L.tiles.slice(), broken: {}, crumbling: {},
     seed: 1000 + stage * 77 + (opts.seed || 0), f: 0, timeF: 0, in: 0, prevIn: 0, pressed: 0,
@@ -117,7 +118,7 @@ function touchingWall(s, p, dir) {
 
 function updatePlayer(s) {
   const p = s.p, I = s.in, P = s.pressed, ab = s.ab;
-  if (p.deadT > 0) { if (--p.deadT === 0) respawn(s); return; }
+  if (p.deadT > 0) { if (--p.deadT === 0) { if (s.def.rush) s.rushFail = true; else respawn(s); } return; }
   if (p.hazT > 0) {
     if (--p.hazT === 0) { p.x = p.lastSafe.x; p.y = p.lastSafe.y; p.vx = p.vy = 0; p.inv = Math.max(p.inv, 50); p.dashT = 0; }
     return;

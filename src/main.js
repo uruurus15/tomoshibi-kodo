@@ -94,6 +94,7 @@ function showResult() {
       <tr><th>倒れた回数</th><td>${r.deaths}</td></tr>
       <tr><th>灯の欠片</th><td>${r.shards} / ${r.shardTotal}</td></tr>
       <tr><th>古いランタン</th><td>${r.relic ? '見つけた' : '見つけていない'}</td></tr>
+      <tr><th>いちばん長い連撃</th><td>${r.bestChain || 0}</td></tr>
     </table>
     ${better && prev ? '<div class="newrec">自己ベスト更新！</div>' : ''}
     ${rw ? `<div class="reward">新しい力 <b>「${rw.name}」</b><br><small>${rw.how}（次のステージから使える）</small></div>` : ''}`;

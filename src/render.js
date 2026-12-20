@@ -22,7 +22,8 @@ export function createRenderer(canvas) {
   const parts = [];
   const after = [];
   let theme = THEMES.moss;
-  let frame = 0;
+  let frame = 0, chainPop = 0, fg = null, fgFor = null;
+  const banners = [];
 
   // ---------- 背景 ----------
   function makeBg(name) {
@@ -127,7 +128,7 @@ export function createRenderer(canvas) {
     theme = THEMES[s.def.theme];
     if (tileFor !== s.L) { tileLayer = makeTiles(s); tileFor = s.L; }
     if (bgFor !== s.def.theme) { bg = makeBg(s.def.theme); bgFor = s.def.theme; }
-    cam.init = false; parts.length = 0; after.length = 0;
+    cam.init = false; parts.length = 0; after.length = 0; banners.length = 0; chainPop = 0;
   }
 
   // ---------- 粒 ----------
@@ -153,7 +154,9 @@ export function createRenderer(canvas) {
         break;
       }
       case 'spark': burst(e.x, e.y, 7, '#ffe9a0', 2.6, 14, 0.05, 1, true); break;
-      case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.type] || '#fff', 2.2, 30, 0.1, 2); burst(e.x, e.y, 6, '#fff', 1.4, 18, 0, 1, true); break;
+      case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.type] || '#fff', 2.2, 30, 0.1, 2); burst(e.x, e.y, 6, '#fff', 1.4, 18, 0, 1, true); P({ x: e.x, y: e.y, life: 14, ring: true, size: 5, color: rgba(theme.glow, 0.9), add: true }); for (let i = 0; i < 5; i++) P({ x: e.x + (Math.random() - 0.5) * 8, y: e.y, vx: (Math.random() - 0.5) * 0.4, vy: -0.6 - Math.random() * 0.8, life: 40 + Math.random() * 20, color: rgba(theme.glow, 0.8), size: 1, add: true }); break;
+      case 'chain': chainPop = 30; banners.push({ text: `${e.n} 連撃！`, t: 0 }); burst(e.x, e.y, 18, '#ffe08a', 2.4, 26, -0.02, 2, true); break;
+      case 'chainEnd': if (!e.broken && e.n >= 5) banners.push({ text: `${e.n} 連撃`, t: 0, small: true }); break;
       case 'hurt': burst(e.x, e.y, 10, '#ff6070', 2.4, 22, 0.08, 2); break;
       case 'respawn': burst(e.x, e.y, 16, rgba(theme.glow, 1), 1.6, 30, -0.02, 2, true); break;
       case 'beacon': burst(e.x, e.y, 24, '#ffd070', 2, 40, -0.03, 2, true); P({ x: e.x, y: e.y, life: 24, ring: true, size: 6, color: '#ffd070' }); break;
@@ -237,6 +240,7 @@ export function createRenderer(canvas) {
     // 粒（ふつう）
     for (const q of parts) if (!q.add) drawPart(q);
     ctx.restore();
+    drawFg(s, ox, oy);
 
     // 明かり
     drawLight(s, ox, oy);
@@ -672,8 +676,50 @@ export function createRenderer(canvas) {
   }
 
   // ---------- 画面上の表示（体力・ゲージ） ----------
+  function makeFg(name) {
+    const c = document.createElement('canvas'); c.width = 1200; c.height = VH;
+    const g = c.getContext('2d');
+    g.fillStyle = THEMES[name].fgc || 'rgba(6,6,10,0.85)';
+    for (let i = 0; i < 7; i++) { // 上から垂れる近い岩
+      const x = hash(i, 3, 41) * 1200, w = 26 + hash(i, 3, 42) * 40, h = 16 + hash(i, 3, 43) * 34;
+      g.beginPath(); g.moveTo(x - w / 2, -2); g.lineTo(x + w / 2, -2); g.lineTo(x + w * 0.05, h); g.lineTo(x - w * 0.2, h * 0.6); g.closePath(); g.fill();
+    }
+    for (let i = 0; i < 6; i++) { // 下の近い岩
+      const x = hash(i, 4, 44) * 1200, w = 50 + hash(i, 4, 45) * 70, h = 12 + hash(i, 4, 46) * 26;
+      g.beginPath(); g.moveTo(x - w / 2, VH + 2); g.lineTo(x - w * 0.15, VH - h); g.lineTo(x + w * 0.2, VH - h * 0.7); g.lineTo(x + w / 2, VH + 2); g.closePath(); g.fill();
+    }
+    return c;
+  }
+  function drawFg(s, ox, oy) {
+    if (fgFor !== s.def.theme) { fg = makeFg(s.def.theme); fgFor = s.def.theme; }
+    const off = -((ox * 1.35) % 1200), yo = Math.round(-(oy - (s.h * T - VH)) * 0.15);
+    ctx.globalAlpha = 0.9;
+    ctx.drawImage(fg, Math.floor(off), yo); ctx.drawImage(fg, Math.floor(off) + 1200, yo);
+    ctx.globalAlpha = 1;
+  }
   function drawHud(s) {
     const p = s.p;
+    // 連撃
+    if (s.chain >= 3) {
+      const k = Math.min(1, s.chainT / 150), sc = 1 + chainPop / 60;
+      ctx.save(); ctx.translate(VW - 52, 44); ctx.scale(sc, sc);
+      ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(s.chain + ' 連撃', 1, 1);
+      ctx.fillStyle = s.chain >= 10 ? '#ffb050' : '#ffe08a'; ctx.fillText(s.chain + ' 連撃', 0, 0);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(VW - 80, 50, 56, 3);
+      ctx.fillStyle = '#ffd070'; ctx.fillRect(VW - 80, 50, Math.round(56 * k), 3);
+    }
+    if (chainPop > 0) chainPop--;
+    for (let i = banners.length - 1; i >= 0; i--) {
+      const b = banners[i]; b.t++;
+      if (b.t > 70) { banners.splice(i, 1); continue; }
+      const a = b.t < 8 ? b.t / 8 : b.t > 50 ? (70 - b.t) / 20 : 1;
+      ctx.globalAlpha = a; ctx.font = (b.small ? 'bold 11px' : 'bold 18px') + ' sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(b.text, VW / 2 + 1, 74 - b.t * 0.2 + 1);
+      ctx.fillStyle = '#fff0b0'; ctx.fillText(b.text, VW / 2, 74 - b.t * 0.2);
+      ctx.globalAlpha = 1;
+    }
     for (let i = 0; i < p.maxHp; i++) {
       const X = 8 + i * 13, Y = 8;
       if (i < p.hp) drawFlame(X, Y, true); else drawFlame(X, Y, false);

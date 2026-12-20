@@ -47,7 +47,7 @@ export function newGame(stage, opts = {}) {
     enemies: [], projs: [], picks: [], beacons: [], signs: [], warns: [], later: [], fx: [],
     hitstop: 0, shake: 0, arena: null, arenaT: 0, boss: null, bossDone: false, bossDeadT: 0,
     cleared: false, clearT: 0, deaths: 0, shards: 0, shardTotal: 0, relic: false, checkpoint: { x: L.start.x * T + 3, y: (L.start.y + 1) * T - 14 },
-    lit: 0, msg: null, darkBoost: 0, god: !!opts.god, lastShotVx: 0, hits: 0,
+    lit: 0, msg: null, darkBoost: 0, god: !!opts.god, lastShotVx: 0, hits: 0, chain: 0, chainT: 0, bestChain: 0,
   };
   let si = 0;
   for (const sp of L.spawns) {
@@ -80,6 +80,7 @@ export function step(s, input) {
   s.pressed = input & ~s.prevIn; s.prevIn = input; s.in = input;
   if (s.cleared) { s.clearT++; return; }
   if (s.hitstop > 0) { s.hitstop--; return; }
+  if (s.chainT > 0 && --s.chainT <= 0) { if (s.chain >= 3) fx(s, 'chainEnd', { n: s.chain }); s.chain = 0; }
   s.f++;
   if (!s.bossDone) s.timeF++;
   if (s.shake > 0) s.shake--;
@@ -243,6 +244,8 @@ export function hurt(s, dmg, srcX, haz) {
   if (p.inv > 0 && !haz) return;
   if (!(p.inv > 0 && haz) && !s.god) p.hp -= dmg;
   s.hitstop = 7; s.shake = 12; snd(s, 'hurt'); fx(s, 'hurt', { x: cx(p), y: cy(p) });
+  if (s.chain >= 3) fx(s, 'chainEnd', { n: s.chain, broken: true });
+  s.chain = 0; s.chainT = 0;
   p.dashT = 0; p.atkT = 0;
   if (p.hp <= 0) { p.hp = 0; p.deadT = 90; s.deaths++; snd(s, 'die'); fx(s, 'die', { x: cx(p), y: cy(p) }); return; }
   if (haz) { p.hazT = 26; p.vx = p.vy = 0; }
@@ -415,6 +418,9 @@ function hitEnemy(s, e, dmg, dir, kind) {
   }
   if (def.onHit && def.onHit(s, e)) { snd(s, 'hit'); if (dir === 'd' && kind === 'slash') pogo(s); return true; }
   e.hp -= dmg; e.flash = 8; s.hits++;
+  // 連撃: 傷を受けずに続けて当てるほど灯がたまる
+  s.chain++; s.chainT = 150; s.bestChain = Math.max(s.bestChain, s.chain);
+  if (s.chain >= 3) { p.meter = Math.min(99, p.meter + Math.min(6, s.chain - 2)); if (s.chain % 5 === 0) { fx(s, 'chain', { n: s.chain, x: cx(p), y: p.y }); snd(s, 'chain'); } }
   s.hitstop = Math.max(s.hitstop, e.isBoss ? 4 : 3);
   fx(s, 'hit', { x: cx(e), y: cy(e), dir });
   snd(s, e.isBoss ? 'bosshit' : 'hit');
@@ -441,13 +447,13 @@ function kill(s, e) {
   }
   e.gone = true;
   const def = ENEMY[e.type];
-  fx(s, 'die', { x: cx(e), y: cy(e), type: e.type });
+  fx(s, 'die', { x: cx(e), y: cy(e), type: e.type, chain: s.chain });
   snd(s, e.type === 'jar' ? 'jar' : 'kill');
   if (e.type === 'jar') {
     s.brokenJars.add(e.sx + ',' + e.sy);
     if (rnd(s) < 0.4) s.picks.push({ kind: 'heart', loose: true, x: cx(e) - 5, y: e.y, w: 10, h: 10, t: 0, vy: -2 });
     else dropMotes(s, e, def.mote);
-  } else dropMotes(s, e, def.mote);
+  } else dropMotes(s, e, def.mote + (s.chain >= 4 ? Math.min(3, Math.floor(s.chain / 4)) : 0));
 }
 
 // ---------------- ボス部屋 ----------------
@@ -489,7 +495,7 @@ export function result(s) {
   score += s.shards >= s.shardTotal ? 2 : s.shards >= s.shardTotal * 0.6 ? 1 : 0;
   score += s.relic ? 1 : 0;
   const rank = score >= 8 ? 'S' : score >= 6 ? 'A' : score >= 4 ? 'B' : 'C';
-  return { time: t, deaths: s.deaths, shards: s.shards, shardTotal: s.shardTotal, relic: s.relic, rank };
+  return { bestChain: s.bestChain, time: t, deaths: s.deaths, shards: s.shards, shardTotal: s.shardTotal, relic: s.relic, rank };
 }
 
 export { LEVELS };

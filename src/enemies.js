@@ -1,0 +1,184 @@
+// enemies.js — 雑魚敵のふるまい（DOM 非依存）
+import { T, moveX, moveY, floorAhead, wallAhead, hazardAhead, cx, cy, approach, clamp, shoot, snd, fx, rnd, groundBelow } from './core.js';
+
+const GRAV = 0.35, MAXF = 6;
+function fall(e) { e.vy = Math.min(e.vy + GRAV, MAXF); }
+function stunned(s, e) {
+  if (e.stun > 0) {
+    e.stun--; e.vx = approach(e.vx, 0, 0.15); fall(e); moveX(s, e); moveY(s, e); return true;
+  }
+  return false;
+}
+function distP(s, e) { const p = s.p; return Math.hypot(cx(p) - cx(e), cy(p) - cy(e)); }
+function dxP(s, e) { return cx(s.p) - cx(e); }
+
+export const ENEMY = {
+  // 這い虫: 歩いて崖と壁で折り返す
+  crawler: {
+    hp: 2, w: 14, h: 10, mote: 1,
+    init(e) { e.face = -1; },
+    update(s, e) {
+      if (stunned(s, e)) return;
+      e.vx = e.face * 0.55;
+      if (e.onGround && (wallAhead(s, e, e.face) || !floorAhead(s, e, e.face) || hazardAhead(s, e, e.face))) { e.face *= -1; e.vx = 0; }
+      fall(e); moveX(s, e); moveY(s, e);
+    },
+  },
+  // 跳ね虫: 間をおいてプレイヤーへ跳ぶ
+  hopper: {
+    hp: 2, w: 12, h: 12, mote: 1,
+    init(e) { e.t = 30; e.face = -1; },
+    update(s, e) {
+      if (stunned(s, e)) return;
+      if (e.onGround) {
+        e.vx = approach(e.vx, 0, 0.3);
+        if (--e.t <= 0 && distP(s, e) < 170) {
+          e.face = Math.sign(dxP(s, e)) || e.face;
+          e.vx = e.face * 1.6; e.vy = -4.8; e.t = 70; snd(s, 'hop');
+        } else if (e.t < 0) e.t = 20;
+      }
+      fall(e); moveX(s, e); moveY(s, e);
+    },
+  },
+  // コウモリ: 近づくと揺れながら追ってくる
+  bat: {
+    hp: 1, w: 12, h: 10, mote: 1, fly: true,
+    init(e) { e.state = 0; e.hx = e.x; e.hy = e.y; },
+    update(s, e) {
+      e.t++;
+      if (e.stun > 0) { e.stun--; e.vx *= 0.9; e.vy *= 0.9; moveX(s, e); moveY(s, e); return; }
+      if (e.state === 0) {
+        if (distP(s, e) < 115) { e.state = 1; snd(s, 'flap'); }
+        e.vx = 0; e.vy = 0; return;
+      }
+      const tx = cx(s.p) - cx(e), ty = cy(s.p) - 6 - cy(e);
+      const d = Math.hypot(tx, ty) || 1;
+      e.vx = approach(e.vx, (tx / d) * 1.25, 0.06);
+      e.vy = approach(e.vy, (ty / d) * 1.25 + Math.sin(e.t * 0.12) * 0.9, 0.08);
+      e.face = Math.sign(e.vx) || 1;
+      moveX(s, e); moveY(s, e);
+    },
+  },
+  // 吐き茸: 止まって弧を描く弾を吐く
+  spitter: {
+    hp: 3, w: 14, h: 14, mote: 2,
+    init(e) { e.t = 40; },
+    update(s, e) {
+      fall(e); moveY(s, e);
+      e.face = Math.sign(dxP(s, e)) || 1;
+      if (distP(s, e) < 220) {
+        if (--e.t === 18) fx(s, 'charge', { x: cx(e), y: e.y });
+        if (e.t <= 0) {
+          e.t = 115;
+          const dx = dxP(s, e);
+          shoot(s, { x: cx(e), y: e.y + 2, vx: clamp(dx / 52, -3.2, 3.2), vy: -4.2, grav: 0.16, kind: 'spit', life: 220 });
+          snd(s, 'spit');
+        }
+      } else e.t = Math.max(e.t, 30);
+    },
+  },
+  // 盾持ち: 前からの攻撃を盾で防ぐ。ときどき突進
+  knight: {
+    hp: 4, w: 12, h: 16, mote: 2,
+    init(e) { e.face = -1; e.t = 60; e.state = 0; },
+    block(s, e, dir, kind) {
+      if (e.state === 2) return false; // 突進後のすき
+      if (dir === 'd' || dir === 'u') return false;
+      const side = Math.sign(cx(s.p) - cx(e));
+      if (kind === 'shot') return Math.sign(-s.lastShotVx || 0) === e.face;
+      return side === e.face;
+    },
+    update(s, e) {
+      if (stunned(s, e)) return;
+      const dx = dxP(s, e), near = Math.abs(dx) < 190 && Math.abs(cy(s.p) - cy(e)) < 60;
+      if (e.state === 0) { // 歩く
+        if (near) e.face = Math.sign(dx) || e.face;
+        e.vx = e.face * (near ? 0.6 : 0.4);
+        if (e.onGround && (wallAhead(s, e, e.face) || !floorAhead(s, e, e.face) || hazardAhead(s, e, e.face))) { if (!near) e.face *= -1; e.vx = 0; }
+        if (near && --e.t <= 0) { e.state = 1; e.t = 26; fx(s, 'charge', { x: cx(e), y: e.y }); }
+      } else if (e.state === 1) { // ためる
+        e.vx = 0;
+        if (--e.t <= 0) { e.state = 3; e.t = 22; snd(s, 'dash'); }
+      } else if (e.state === 3) { // 突進
+        e.vx = e.face * 2.9;
+        if (e.onGround && (!floorAhead(s, e, e.face) || hazardAhead(s, e, e.face))) e.vx = 0;
+        if (--e.t <= 0 || e.hitWall) { e.state = 2; e.t = 40; }
+      } else { // すき
+        e.vx = approach(e.vx, 0, 0.2);
+        if (--e.t <= 0) { e.state = 0; e.t = 110 + Math.floor(rnd(s) * 60); }
+      }
+      fall(e); moveX(s, e); moveY(s, e);
+    },
+  },
+  // 鬼火: 浮かんで回り、ときどき体当たり。壁を抜ける
+  wisp: {
+    hp: 2, w: 10, h: 10, mote: 1, fly: true, ghost: true, light: 46,
+    init(e) { e.hx = e.x; e.hy = e.y; e.t = Math.floor(e.x) % 120; e.state = 0; },
+    update(s, e) {
+      e.t++;
+      if (e.stun > 0) { e.stun--; e.x += e.vx; e.y += e.vy; e.vx *= 0.9; e.vy *= 0.9; return; }
+      if (e.state === 0) {
+        const a = e.t * 0.04;
+        e.x = approach(e.x, e.hx + Math.cos(a) * 22, 1.2);
+        e.y = approach(e.y, e.hy + Math.sin(a * 1.3) * 12, 1.2);
+        if (distP(s, e) < 150 && e.t % 130 === 0) { e.state = 1; e.k = 24; fx(s, 'charge', { x: cx(e), y: cy(e) }); }
+      } else if (e.state === 1) {
+        if (--e.k <= 0) {
+          const tx = cx(s.p) - cx(e), ty = cy(s.p) - cy(e), d = Math.hypot(tx, ty) || 1;
+          e.vx = tx / d * 2.8; e.vy = ty / d * 2.8; e.state = 2; e.k = 34; snd(s, 'whoosh');
+        }
+      } else if (e.state === 2) {
+        e.x += e.vx; e.y += e.vy;
+        if (--e.k <= 0) { e.state = 3; }
+      } else {
+        e.x = approach(e.x, e.hx, 1.4); e.y = approach(e.y, e.hy, 1.4);
+        if (Math.abs(e.x - e.hx) < 2 && Math.abs(e.y - e.hy) < 2) e.state = 0;
+      }
+    },
+  },
+  // つらら石: 真下を通ると落ちる
+  rock: {
+    hp: 1, w: 10, h: 14, mote: 0, fly: true, noKnock: true,
+    init(e) { e.y -= 2; e.state = 0; },
+    update(s, e) {
+      if (e.state === 0) {
+        const p = s.p;
+        if (Math.abs(cx(p) - cx(e)) < 22 && p.y > e.y && p.y - e.y < 200 && groundBelow(s, cx(e), e.y + e.h) > p.y) { e.state = 1; e.t = 18; snd(s, 'crack'); }
+      } else if (e.state === 1) {
+        e.shakeX = (e.t % 4 < 2) ? 1 : -1;
+        if (--e.t <= 0) { e.state = 2; e.shakeX = 0; }
+      } else {
+        e.vy = Math.min(e.vy + 0.4, 7); moveY(s, e);
+        if (e.onGround) { e.dead = true; e.gone = true; fx(s, 'rubble', { x: cx(e), y: e.y + e.h }); snd(s, 'thud'); }
+      }
+    },
+    onHit(s, e) { if (e.state < 2) { e.state = 2; e.hp = 1; return true; } return false; },
+  },
+  // 火柱: 床から周期的に炎が噴き出す（倒せない）
+  jet: {
+    hp: 99, w: 12, h: 44, mote: 0, fly: true, noHit: true,
+    init(e) { e.ph = (Math.floor(e.x / 16) * 37) % 200; e.harm = false; },
+    update(s, e) {
+      const c = (s.f + e.ph) % 200;
+      e.phase = c < 80 ? 0 : c < 125 ? 1 : c < 175 ? 2 : 0; // 0=休み 1=予兆 2=噴出
+      e.harm = e.phase === 2;
+      if (c === 125 && Math.abs(cx(s.p) - cx(e)) < 300) snd(s, 'flame');
+    },
+  },
+  // 壺: 割ると灯の粒やハートが出る
+  jar: {
+    hp: 1, w: 12, h: 12, mote: 3, harmless: true, noKnock: true,
+    init(e) { },
+    update(s, e) { fall(e); moveY(s, e); },
+  },
+};
+
+export const SPAWN_TYPE = { c: 'crawler', h: 'hopper', b: 'bat', s: 'spitter', k: 'knight', w: 'wisp', r: 'rock', f: 'jet', j: 'jar' };
+
+export function makeEnemy(type, tx, ty) {
+  const d = ENEMY[type];
+  const e = { type, x: tx * T + (T - d.w) / 2, y: (ty + 1) * T - d.h, w: d.w, h: d.h, vx: 0, vy: 0, hp: d.hp, t: 0, face: -1, stun: 0, flash: 0, hitId: -1, dead: false, state: 0, sx: tx, sy: ty };
+  if (d.fly && type === 'rock') e.y = ty * T + 1;
+  d.init(e);
+  return e;
+}

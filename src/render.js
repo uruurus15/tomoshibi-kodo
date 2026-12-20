@@ -1,0 +1,709 @@
+// render.js — canvas への描画（ドット絵ふう・手続き描画）
+import { T, VW, VH, TL, tileAt, cx, cy, clamp } from './core.js';
+import { attackBox } from './sim.js';
+
+export const THEMES = {
+  moss: { sky: ['#10161c', '#1c2826'], rock: '#3a3d45', rock2: '#2c2e36', spot: '#45495a', edge: '#23242b', top: '#5f8f45', top2: '#97c463', liquid: 'rgba(70,140,90,0.82)', liquidTop: '#8fe0a8', far: '#18211f', mid: '#202b28', glow: [255, 220, 150], amb: [150, 200, 130], plank: '#7a5a3a', particle: '#cfe8a0' },
+  crystal: { sky: ['#080c1c', '#141d38'], rock: '#283050', rock2: '#1d2340', spot: '#343e66', edge: '#141832', top: '#4fb8f0', top2: '#bff2ff', liquid: 'rgba(50,110,190,0.82)', liquidTop: '#9fe0ff', far: '#0f1630', mid: '#162040', glow: [190, 235, 255], amb: [110, 180, 255], plank: '#5a6a9a', particle: '#bff2ff' },
+  forge: { sky: ['#160909', '#2a130e'], rock: '#3a2925', rock2: '#2a1d1a', spot: '#4a3530', edge: '#1a100e', top: '#b8582a', top2: '#ffb050', liquid: 'rgba(255,90,20,0.95)', liquidTop: '#ffe070', far: '#220f0c', mid: '#2e1611', glow: [255, 180, 110], amb: [255, 120, 60], plank: '#6a4a3a', particle: '#ffb050' },
+  abyss: { sky: ['#06050b', '#100c1a'], rock: '#221e31', rock2: '#18152a', spot: '#2c2742', edge: '#0d0b16', top: '#3fbfb0', top2: '#9ffff0', liquid: 'rgba(80,50,150,0.85)', liquidTop: '#b49aff', far: '#0c0a16', mid: '#141026', glow: [200, 255, 240], amb: [120, 255, 230], plank: '#4a4566', particle: '#9ffff0' },
+};
+
+function hash(x, y, k = 0) { let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+
+export function createRenderer(canvas) {
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const light = document.createElement('canvas'); light.width = VW; light.height = VH;
+  const lctx = light.getContext('2d');
+  let tileLayer = null, tileFor = null, bg = null, bgFor = null;
+  const cam = { x: 0, y: 0, init: false };
+  const parts = [];
+  const after = [];
+  let theme = THEMES.moss;
+  let frame = 0;
+
+  // ---------- 背景 ----------
+  function makeBg(name) {
+    const th = THEMES[name];
+    const layers = [];
+    for (let li = 0; li < 2; li++) {
+      const c = document.createElement('canvas'); c.width = 960; c.height = VH;
+      const g = c.getContext('2d');
+      const col = li === 0 ? th.far : th.mid;
+      g.fillStyle = col;
+      // 上から垂れる岩
+      for (let i = 0; i < 18; i++) {
+        const x = hash(i, li, 1) * 960, w = 20 + hash(i, li, 2) * (li ? 60 : 90), h = 30 + hash(i, li, 3) * (li ? 70 : 110);
+        g.beginPath(); g.moveTo(x - w / 2, 0); g.lineTo(x + w / 2, 0); g.lineTo(x + w * 0.1, h); g.lineTo(x - w * 0.15, h * 0.7); g.closePath(); g.fill();
+      }
+      // 下からの岩
+      for (let i = 0; i < 16; i++) {
+        const x = hash(i, li, 4) * 960, w = 40 + hash(i, li, 5) * (li ? 90 : 140), h = 40 + hash(i, li, 6) * (li ? 80 : 130);
+        g.beginPath(); g.moveTo(x - w / 2, VH); g.lineTo(x - w * 0.2, VH - h); g.lineTo(x + w * 0.15, VH - h * 0.85); g.lineTo(x + w / 2, VH); g.closePath(); g.fill();
+      }
+      // 柱
+      if (li === 0) for (let i = 0; i < 4; i++) { const x = hash(i, 9, 7) * 960; g.fillRect(x, 0, 14 + hash(i, 9, 8) * 16, VH); }
+      // テーマの飾り
+      for (let i = 0; i < 26; i++) {
+        const x = hash(i, li, 10) * 960, y = VH * 0.35 + hash(i, li, 11) * VH * 0.6;
+        if (name === 'crystal') {
+          g.fillStyle = li ? 'rgba(120,210,255,0.35)' : 'rgba(90,160,230,0.25)';
+          const h = 8 + hash(i, li, 12) * 22;
+          g.beginPath(); g.moveTo(x, y); g.lineTo(x + 4, y - h); g.lineTo(x + 8, y); g.closePath(); g.fill();
+          g.beginPath(); g.moveTo(x + 5, y); g.lineTo(x + 10, y - h * 0.6); g.lineTo(x + 13, y); g.closePath(); g.fill();
+        } else if (name === 'forge') {
+          g.fillStyle = li ? 'rgba(255,120,40,0.18)' : 'rgba(255,90,30,0.12)';
+          g.fillRect(x, y, 2, 30 + hash(i, li, 13) * 60);
+        } else if (name === 'moss') {
+          g.fillStyle = li ? 'rgba(120,170,90,0.25)' : 'rgba(90,130,80,0.18)';
+          g.fillRect(x, 0, 1, 20 + hash(i, li, 14) * 70);
+        } else {
+          g.fillStyle = li ? 'rgba(80,240,220,0.22)' : 'rgba(150,100,255,0.15)';
+          g.fillRect(x, y, 2, 2);
+        }
+        g.fillStyle = col;
+      }
+      layers.push(c);
+    }
+    return layers;
+  }
+
+  // ---------- 地形（動かないタイル） ----------
+  function makeTiles(s) {
+    const c = document.createElement('canvas'); c.width = s.w * T; c.height = s.h * T;
+    const g = c.getContext('2d');
+    const th = theme;
+    const solidLike = (x, y) => { const t = tileAt(s, x, y); return t === TL.SOLID || t === TL.BREAK; };
+    for (let ty = 0; ty < s.h; ty++) for (let tx = 0; tx < s.w; tx++) {
+      const t = s.L.tiles[ty * s.w + tx];
+      const X = tx * T, Y = ty * T;
+      if (t === TL.SOLID) {
+        g.fillStyle = th.rock; g.fillRect(X, Y, T, T);
+        // まだら
+        for (let i = 0; i < 3; i++) { const h = hash(tx, ty, i); g.fillStyle = h > 0.5 ? th.spot : th.rock2; g.fillRect(X + Math.floor(hash(tx, ty, i + 5) * 13), Y + Math.floor(hash(tx, ty, i + 9) * 13), 2 + Math.floor(h * 3), 2); }
+        const up = solidLike(tx, ty - 1), dn = solidLike(tx, ty + 1), lf = solidLike(tx - 1, ty), rt = solidLike(tx + 1, ty);
+        g.fillStyle = th.edge;
+        if (!lf) g.fillRect(X, Y, 1, T);
+        if (!rt) g.fillRect(X + T - 1, Y, 1, T);
+        if (!dn) g.fillRect(X, Y + T - 2, T, 2);
+        if (!up) {
+          g.fillStyle = th.top; g.fillRect(X, Y, T, 3);
+          g.fillStyle = th.top2; g.fillRect(X, Y, T, 1);
+          // 飾り（草・水晶・火の粉・光る苔）
+          for (let i = 0; i < 3; i++) {
+            const h = hash(tx, ty, 20 + i);
+            if (h < 0.55) continue;
+            const x = X + Math.floor(hash(tx, ty, 30 + i) * 14);
+            if (s.def.theme === 'moss') { g.fillStyle = th.top2; g.fillRect(x, Y - 2, 1, 2); g.fillRect(x + 2, Y - 3, 1, 3); }
+            else if (s.def.theme === 'crystal') { g.fillStyle = h > 0.8 ? th.top2 : th.top; g.beginPath(); g.moveTo(x, Y); g.lineTo(x + 2, Y - 5 - h * 4); g.lineTo(x + 4, Y); g.fill(); }
+            else if (s.def.theme === 'forge') { g.fillStyle = '#ff9a40'; g.fillRect(x, Y + 1, 2, 1); }
+            else { g.fillStyle = th.top2; g.fillRect(x, Y - 1, 1, 1); }
+          }
+        }
+      } else if (t === TL.ONEWAY) {
+        g.fillStyle = th.plank; g.fillRect(X, Y, T, 4);
+        g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(X, Y, T, 1);
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(X, Y + 4, T, 1);
+        if (tx % 2 === 0) { g.fillStyle = th.plank; g.fillRect(X + 3, Y + 4, 2, 4); }
+      } else if (t === TL.SPIKE) {
+        for (let i = 0; i < 3; i++) {
+          const x = X + 1 + i * 5;
+          g.fillStyle = '#8b8f9e'; g.beginPath(); g.moveTo(x, Y + T); g.lineTo(x + 2.5, Y + 6); g.lineTo(x + 5, Y + T); g.fill();
+          g.fillStyle = '#d6d9e4'; g.fillRect(x + 2, Y + 7, 1, 5);
+        }
+      } else if (t === TL.CSPIKE) {
+        for (let i = 0; i < 3; i++) {
+          const x = X + 1 + i * 5;
+          g.fillStyle = '#8b8f9e'; g.beginPath(); g.moveTo(x, Y); g.lineTo(x + 2.5, Y + 10); g.lineTo(x + 5, Y); g.fill();
+        }
+      }
+    }
+    return c;
+  }
+
+  function resetLevel(s) {
+    theme = THEMES[s.def.theme];
+    if (tileFor !== s.L) { tileLayer = makeTiles(s); tileFor = s.L; }
+    if (bgFor !== s.def.theme) { bg = makeBg(s.def.theme); bgFor = s.def.theme; }
+    cam.init = false; parts.length = 0; after.length = 0;
+  }
+
+  // ---------- 粒 ----------
+  function P(o) { parts.push(Object.assign({ vx: 0, vy: 0, g: 0, life: 30, t: 0, size: 2, color: '#fff', fade: true, add: false }, o)); }
+  function burst(x, y, n, color, sp = 2, life = 26, g = 0.08, size = 2, add = false) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (0.3 + Math.random()); P({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, g, life: life * (0.6 + Math.random() * 0.6), color, size, add }); }
+  }
+  const ENEMY_COL = { crawler: '#8a6a4a', hopper: '#7aa04a', bat: '#6a5a8a', spitter: '#b0608a', knight: '#8a90a8', wisp: '#9ffff0', rock: '#777', jar: '#b07a50' };
+
+  function onFx(s, e) {
+    const p = s.p;
+    switch (e.t) {
+      case 'jumpDust': case 'landDust': for (let i = 0; i < 5; i++) P({ x: cx(p) + (Math.random() - 0.5) * 10, y: p.y + p.h, vx: (Math.random() - 0.5) * 1.2, vy: -Math.random() * 0.6, life: 18, color: 'rgba(210,210,200,0.7)', size: 2 }); break;
+      case 'djump': for (let i = 0; i < 8; i++) { const a = Math.PI * (0.2 + i / 10); P({ x: cx(p), y: p.y + p.h, vx: Math.cos(a) * 1.4, vy: Math.sin(a) * 0.6 + 0.4, life: 18, color: rgba(theme.glow, 0.9), size: 2, add: true }); } break;
+      case 'wallKick': for (let i = 0; i < 5; i++) P({ x: e.dir > 0 ? p.x + p.w : p.x, y: cy(p), vx: -e.dir * Math.random() * 1.5, vy: (Math.random() - 0.5) * 1.5, life: 16, color: 'rgba(220,220,210,0.7)' }); break;
+      case 'wallDust': P({ x: p.wall > 0 ? p.x + p.w : p.x, y: p.y + 4, vy: 0.4, life: 14, color: 'rgba(210,210,200,0.5)' }); break;
+      case 'after': after.push({ x: p.x, y: p.y, face: p.face, t: 12 }); break;
+      case 'spring': burst(cx(p), p.y + p.h, 8, rgba(theme.glow, 0.9), 2, 20, 0.05, 2, true); break;
+      case 'slash': break;
+      case 'hit': {
+        P({ x: e.x, y: e.y, life: 8, ring: true, size: 4, color: '#fff' });
+        burst(e.x, e.y, 6, '#fff', 2.4, 14, 0.05, 2);
+        break;
+      }
+      case 'spark': burst(e.x, e.y, 7, '#ffe9a0', 2.6, 14, 0.05, 1, true); break;
+      case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.type] || '#fff', 2.2, 30, 0.1, 2); burst(e.x, e.y, 6, '#fff', 1.4, 18, 0, 1, true); break;
+      case 'hurt': burst(e.x, e.y, 10, '#ff6070', 2.4, 22, 0.08, 2); break;
+      case 'respawn': burst(e.x, e.y, 16, rgba(theme.glow, 1), 1.6, 30, -0.02, 2, true); break;
+      case 'beacon': burst(e.x, e.y, 24, '#ffd070', 2, 40, -0.03, 2, true); P({ x: e.x, y: e.y, life: 24, ring: true, size: 6, color: '#ffd070' }); break;
+      case 'sparkle': burst(e.x, e.y, e.big ? 30 : 10, e.color, e.big ? 2.4 : 1.6, 30, -0.02, 2, true); break;
+      case 'mote': break;
+      case 'rubble': for (let i = 0; i < 8; i++) P({ x: e.x + (Math.random() - 0.5) * 20, y: e.y - 2, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2.5, g: 0.2, life: 30, color: theme.rock2, size: 3 }); break;
+      case 'crumbleBreak': case 'breakWall': for (let i = 0; i < 10; i++) P({ x: e.x + (Math.random() - 0.5) * 12, y: e.y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * 2.5, vy: -Math.random() * 2, g: 0.2, life: 34, color: i % 2 ? theme.rock : theme.spot, size: 3 }); break;
+      case 'pop': burst(e.x, e.y, 6, e.kind === 'fire' ? '#ff9a40' : e.kind === 'orb' ? '#b08aff' : e.kind === 'shard' || e.kind === 'icicle' ? '#bff2ff' : '#ccc', 1.6, 14, 0.06, 2); break;
+      case 'lightPop': burst(e.x, e.y, 10, '#ffe7a0', 2, 18, 0, 2, true); break;
+      case 'charge': for (let i = 0; i < (e.big ? 14 : 6); i++) { const a = Math.random() * Math.PI * 2, r = e.big ? 30 : 16; P({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: -Math.cos(a) * r / 16, vy: -Math.sin(a) * r / 16, life: 16, color: '#fff3c0', size: 1, add: true }); } break;
+      case 'boom': burst(e.x, e.y, 12, '#ffd9a0', 2.6, 24, 0.02, 3, true); break;
+      case 'bigboom': burst(e.x, e.y, 60, '#fff0c0', 4, 50, 0.02, 3, true); P({ x: e.x, y: e.y, life: 30, ring: true, size: 10, color: '#fff' }); break;
+    }
+  }
+
+  function tick(s) {
+    frame++;
+    for (const q of parts) { q.t++; q.vy += q.g; q.x += q.vx; q.y += q.vy; }
+    for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t >= parts[i].life) parts.splice(i, 1);
+    for (const a of after) a.t--;
+    for (let i = after.length - 1; i >= 0; i--) if (after[i].t <= 0) after.splice(i, 1);
+    // 環境の粒
+    if (frame % 6 === 0 && parts.length < 220) {
+      const x = cam.x + Math.random() * VW, y = cam.y + Math.random() * VH;
+      const nm = s.def.theme;
+      if (nm === 'forge') P({ x, y: cam.y + VH + 4, vx: (Math.random() - 0.5) * 0.3, vy: -0.4 - Math.random() * 0.6, life: 200, color: '#ffa040', size: 1, add: true });
+      else if (nm === 'moss') P({ x, y, vx: 0.15, vy: 0.1, life: 160, color: 'rgba(200,240,160,0.6)', size: 1, add: true });
+      else if (nm === 'crystal') P({ x, y, vx: 0, vy: -0.08, life: 120, color: 'rgba(190,240,255,0.8)', size: 1, add: true, twinkle: true });
+      else P({ x, y, vx: (Math.random() - 0.5) * 0.2, vy: -0.15, life: 180, color: 'rgba(150,255,235,0.6)', size: 1, add: true });
+    }
+  }
+
+  // ---------- カメラ ----------
+  function updateCam(s) {
+    const p = s.p;
+    let tx = cx(p) - VW / 2 + p.face * 28 + p.vx * 8, ty = cy(p) - VH / 2 - 10;
+    let minX = 0, maxX = s.w * T - VW;
+    if (s.arena) { minX = s.arena.x0; maxX = s.arena.x1 - VW; }
+    else if (s.L.gateX !== null && !s.bossDone) maxX = Math.min(maxX, (s.L.gateX + 1) * T - VW + T * 3);
+    tx = clamp(tx, minX, Math.max(minX, maxX)); ty = clamp(ty, 0, s.h * T - VH);
+    if (!cam.init) { cam.x = tx; cam.y = ty; cam.init = true; }
+    cam.x += (tx - cam.x) * (s.arena ? 0.08 : 0.12); cam.y += (ty - cam.y) * 0.1;
+    cam.x = clamp(cam.x, minX, Math.max(minX, maxX));
+  }
+
+  // ---------- 描画本体 ----------
+  function draw(s, hud = true) {
+    updateCam(s);
+    let ox = Math.round(cam.x), oy = Math.round(cam.y);
+    if (s.shake > 0) { ox += Math.round((Math.random() - 0.5) * s.shake * 0.5); oy += Math.round((Math.random() - 0.5) * s.shake * 0.5); }
+    const th = theme;
+    // 空
+    const gr = ctx.createLinearGradient(0, 0, 0, VH); gr.addColorStop(0, th.sky[0]); gr.addColorStop(1, th.sky[1]);
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, VW, VH);
+    // 背景の重なり
+    for (let li = 0; li < 2; li++) {
+      const f = li ? 0.45 : 0.2, off = -((ox * f) % 960), yo = -Math.round((oy - (s.h * T - VH)) * f * 0.5);
+      ctx.drawImage(bg[li], Math.floor(off), yo); ctx.drawImage(bg[li], Math.floor(off) + 960, yo);
+      if (off + 1920 < VW) ctx.drawImage(bg[li], Math.floor(off) + 1920, yo);
+    }
+    ctx.save(); ctx.translate(-ox, -oy);
+    // 地形
+    ctx.drawImage(tileLayer, ox, oy, VW, VH, ox, oy, VW, VH);
+    drawDynTiles(s, ox, oy);
+    // 灯台・立て札
+    for (const b of s.beacons) drawBeacon(b, s);
+    for (const g of s.signs) drawSign(g, s);
+    // 予兆
+    for (const w of s.warns) drawWarn(w);
+    // 拾い物
+    for (const k of s.picks) drawPick(k);
+    // 敵
+    for (const e of s.enemies) if (!e.dead) drawEnemy(e, s);
+    if (s.boss && (s.arenaT > 40 || s.bossDone)) drawBoss(s.boss, s);
+    // 残像とプレイヤー
+    for (const a of after) { ctx.globalAlpha = a.t / 24; drawPlayerBody({ x: a.x, y: a.y, face: a.face, ghost: true }, s, true); }
+    ctx.globalAlpha = 1;
+    drawPlayer(s);
+    // 弾
+    for (const q of s.projs) drawProj(q, s);
+    // 粒（ふつう）
+    for (const q of parts) if (!q.add) drawPart(q);
+    ctx.restore();
+
+    // 明かり
+    drawLight(s, ox, oy);
+    // 光る粒（加算）
+    ctx.save(); ctx.translate(-ox, -oy); ctx.globalCompositeOperation = 'lighter';
+    for (const q of parts) if (q.add) drawPart(q);
+    // 液体・溶岩のにじみ
+    ctx.restore();
+    // ボス退治後の白い光
+    if (s.bossDone && s.bossDeadT > 78 && s.bossDeadT < 110) { ctx.fillStyle = `rgba(255,250,235,${(1 - (s.bossDeadT - 78) / 32) * 0.8})`; ctx.fillRect(0, 0, VW, VH); }
+    // 死亡・トゲからの戻り
+    const p = s.p;
+    if (p.deadT > 0) { ctx.fillStyle = `rgba(0,0,0,${clamp((90 - p.deadT) / 50, 0, 1) * (p.deadT < 20 ? p.deadT / 20 : 1)})`; ctx.fillRect(0, 0, VW, VH); }
+    if (p.hazT > 0) { ctx.fillStyle = `rgba(0,0,0,${p.hazT > 13 ? (26 - p.hazT) / 13 : p.hazT / 13})`; ctx.fillRect(0, 0, VW, VH); }
+    if (hud) drawHud(s);
+  }
+
+  function drawDynTiles(s, ox, oy) {
+    const x0 = Math.floor(ox / T), x1 = Math.ceil((ox + VW) / T), y0 = Math.floor(oy / T), y1 = Math.ceil((oy + VH) / T);
+    const th = theme;
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      if (tx < 0 || tx >= s.w || ty < 0 || ty >= s.h) continue;
+      const idx = ty * s.w + tx, t = s.tiles[idx], X = tx * T, Y = ty * T;
+      if (t === TL.LIQUID) {
+        const top = tileAt(s, tx, ty - 1) !== TL.LIQUID;
+        ctx.fillStyle = th.liquid; ctx.fillRect(X, Y + (top ? 4 : 0), T, top ? 12 : T);
+        if (top) {
+          ctx.fillStyle = th.liquidTop;
+          for (let i = 0; i < T; i += 2) { const h = Math.sin((X + i) * 0.25 + frame * 0.08) * 1.2; ctx.fillRect(X + i, Y + 4 + Math.round(h), 2, 1); }
+          if (s.def.theme === 'forge' && hash(tx, Math.floor(frame / 40), 3) > 0.92) { ctx.fillStyle = '#ffe070'; ctx.fillRect(X + 6, Y + 2, 2, 2); }
+        }
+      } else if (t === TL.CRUMBLE) {
+        if (s.broken[idx] > 0) continue;
+        const sh = s.crumbling[idx] > 0 ? (frame % 4 < 2 ? 1 : -1) : 0;
+        ctx.fillStyle = th.spot; ctx.fillRect(X + sh, Y, T, T - 3);
+        ctx.fillStyle = th.top; ctx.fillRect(X + sh, Y, T, 2);
+        ctx.fillStyle = th.edge; ctx.fillRect(X + 5 + sh, Y + 3, 1, 6); ctx.fillRect(X + 9 + sh, Y + 6, 1, 6); ctx.fillRect(X + sh, Y + T - 4, T, 1);
+      } else if (t === TL.BREAK) {
+        ctx.fillStyle = th.rock; ctx.fillRect(X, Y, T, T);
+        ctx.fillStyle = th.rock2; ctx.fillRect(X + 3, Y + 4, 3, 2); ctx.fillRect(X + 9, Y + 10, 3, 2);
+        ctx.fillStyle = th.edge; ctx.fillRect(X + 7, Y + 2, 1, 5); ctx.fillRect(X + 8, Y + 6, 1, 4); ctx.fillRect(X + 6, Y + 9, 1, 3);
+        if (tileAt(s, tx, ty - 1) === TL.EMPTY) { ctx.fillStyle = th.top; ctx.fillRect(X, Y, T, 3); }
+      } else if (t === TL.SPRING) {
+        ctx.fillStyle = '#5a4a3a'; ctx.fillRect(X + 1, Y + 10, 14, 6);
+        ctx.fillStyle = '#c0c4cc'; for (let i = 0; i < 3; i++) ctx.fillRect(X + 3, Y + 5 + i * 2, 10, 1);
+        ctx.fillStyle = rgba(th.glow, 1); ctx.fillRect(X, Y + 2, T, 3);
+        ctx.fillStyle = '#fff'; ctx.fillRect(X + 2, Y + 2, 4, 1);
+      } else if (t === TL.GATE && s.arena) {
+        ctx.fillStyle = '#4a4f60'; for (let i = 0; i < 3; i++) ctx.fillRect(X + 2 + i * 5, Y, 3, T);
+        ctx.fillStyle = '#8890a8'; for (let i = 0; i < 3; i++) ctx.fillRect(X + 2 + i * 5, Y, 1, T);
+      }
+    }
+  }
+
+  function drawBeacon(b, s) {
+    const X = Math.round(b.x), Y = Math.round(b.y);
+    ctx.fillStyle = '#4a3a2a'; ctx.fillRect(X + 5, Y + 8, 2, 14);
+    ctx.fillStyle = '#6a5a4a'; ctx.fillRect(X + 2, Y + 20, 8, 2);
+    ctx.fillStyle = '#2a2a30'; ctx.fillRect(X + 1, Y, 10, 9);
+    ctx.fillStyle = b.lit ? '#ffd070' : '#555a66'; ctx.fillRect(X + 3, Y + 2, 6, 5);
+    if (b.lit) { const f = Math.sin(frame * 0.3) > 0 ? 1 : 0; ctx.fillStyle = '#fff4c0'; ctx.fillRect(X + 5, Y + 3 - f, 2, 3); }
+    ctx.fillStyle = '#2a2a30'; ctx.fillRect(X + 4, Y - 2, 4, 2);
+  }
+  function drawSign(g) {
+    const X = Math.round(g.x), Y = Math.round(g.y);
+    ctx.fillStyle = '#5a4030'; ctx.fillRect(X + 7, Y + 6, 2, 8);
+    ctx.fillStyle = '#9a7048'; ctx.fillRect(X + 1, Y, 14, 8);
+    ctx.fillStyle = '#c89a68'; ctx.fillRect(X + 1, Y, 14, 1);
+    ctx.fillStyle = '#4a3020'; ctx.fillRect(X + 4, Y + 3, 8, 1); ctx.fillRect(X + 4, Y + 5, 6, 1);
+  }
+  function drawWarn(w) {
+    const a = 0.25 + 0.35 * (Math.sin(frame * 0.5) * 0.5 + 0.5);
+    if (w.kind === 'drop') {
+      ctx.fillStyle = `rgba(255,230,200,${a * 0.5})`;
+      for (let y = w.y; y < w.y + w.h; y += 8) ctx.fillRect(w.x + w.w / 2 - 0.5, y, 1, 4);
+      ctx.fillStyle = `rgba(255,220,160,${a})`; ctx.fillRect(w.x, w.y, w.w, 3);
+    } else if (w.kind === 'floor') {
+      const k = 1 - w.t / w.t0;
+      ctx.fillStyle = `rgba(255,120,80,${a})`; ctx.fillRect(w.x, w.y + w.h - 3, w.w, 3);
+      ctx.fillStyle = `rgba(255,160,120,${a * 0.4})`; ctx.fillRect(w.x + 2, w.y + w.h - 3 - k * 14, w.w - 4, k * 14);
+    } else if (w.kind === 'beam') {
+      ctx.fillStyle = `rgba(220,180,255,${a})`; ctx.fillRect(w.x, w.y + w.h / 2 - 1, w.w, 2);
+    }
+  }
+  function drawPick(k) {
+    const X = Math.round(k.x), Y = Math.round(k.y + (k.kind === 'shard' || k.kind === 'relic' ? Math.sin((k.t + frame) * 0.08) * 2 : 0));
+    if (k.kind === 'shard') {
+      ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.moveTo(X + 4, Y); ctx.lineTo(X + 8, Y + 4); ctx.lineTo(X + 4, Y + 8); ctx.lineTo(X, Y + 4); ctx.fill();
+      ctx.fillStyle = '#fff6c8'; ctx.fillRect(X + 3, Y + 2, 2, 2);
+    } else if (k.kind === 'relic') {
+      ctx.fillStyle = '#3a3a44'; ctx.fillRect(X + 3, Y, 6, 2); ctx.fillRect(X + 1, Y + 2, 10, 10);
+      ctx.fillStyle = '#9ffcff'; ctx.fillRect(X + 3, Y + 4, 6, 6);
+      ctx.fillStyle = '#fff'; ctx.fillRect(X + 5, Y + 5, 2, 3);
+    } else if (k.kind === 'heart') drawHeart(X, Y, '#ff6070');
+    else if (k.kind === 'mote') { ctx.fillStyle = '#ffe9a0'; ctx.fillRect(X + 1, Y + 1, 4, 4); ctx.fillStyle = '#fff'; ctx.fillRect(X + 2, Y + 2, 2, 2); }
+  }
+  function drawHeart(X, Y, c) {
+    ctx.fillStyle = c; ctx.fillRect(X + 1, Y + 1, 3, 3); ctx.fillRect(X + 6, Y + 1, 3, 3); ctx.fillRect(X, Y + 2, 10, 3); ctx.fillRect(X + 1, Y + 5, 8, 2); ctx.fillRect(X + 3, Y + 7, 4, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(X + 2, Y + 2, 1, 1);
+  }
+
+  // ---------- プレイヤー ----------
+  function drawPlayer(s) {
+    const p = s.p;
+    if (p.deadT > 0 && p.deadT < 70) return;
+    if (p.hazT > 0 && p.hazT < 14) return;
+    if (p.inv > 0 && Math.floor(p.inv / 3) % 2 === 0 && !p.deadT) return;
+    drawPlayerBody(p, s, false);
+    // 斬撃
+    const hb = attackBox(p);
+    if (p.atkT > 2) {
+      const k = (14 - p.atkT) / 12;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255,250,230,${0.9 - k * 0.6})`; ctx.lineWidth = 3;
+      const X = cx(p), Y = cy(p) - 1;
+      ctx.beginPath();
+      if (p.atkDir === 's') { const d = p.face; ctx.arc(X + d * 6, Y, 16, d > 0 ? -1.2 + k * 0.4 : Math.PI + 1.2 - k * 0.4, d > 0 ? 1.0 : Math.PI - 1.0, d < 0); }
+      else if (p.atkDir === 'u') ctx.arc(X, Y - 4, 15, Math.PI + 0.3, -0.3);
+      else ctx.arc(X, Y + 6, 15, 0.3, Math.PI - 0.3);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255,220,150,${0.5 - k * 0.4})`; ctx.lineWidth = 1; ctx.stroke();
+      ctx.restore();
+    }
+    void hb;
+  }
+  function drawPlayerBody(p, s, ghost) {
+    const X = Math.round(p.x), Y = Math.round(p.y), f = p.face;
+    const run = !ghost && p.onGround && Math.abs(p.vx) > 0.4;
+    const bob = run ? (Math.floor(frame / 5) % 2) : 0;
+    const air = !ghost && !p.onGround;
+    const squash = !ghost && p.landT > 0 ? 1 : 0;
+    const col = ghost ? 'rgba(160,240,255,0.7)' : '#2f8f8a';
+    // 足
+    if (!ghost) {
+      ctx.fillStyle = '#1d2230';
+      if (air) { ctx.fillRect(X + 2, Y + 11, 2, 3); ctx.fillRect(X + 6, Y + 10, 2, 3); }
+      else if (run) { const a = Math.floor(frame / 5) % 2; ctx.fillRect(X + 2 + a, Y + 12, 2, 2); ctx.fillRect(X + 6 - a, Y + 12, 2, 2); }
+      else { ctx.fillRect(X + 2, Y + 12, 2, 2); ctx.fillRect(X + 6, Y + 12, 2, 2); }
+    }
+    // 外套
+    ctx.fillStyle = col;
+    const top = Y + 5 + bob + squash;
+    ctx.beginPath(); ctx.moveTo(X + 2, top); ctx.lineTo(X + 8, top); ctx.lineTo(X + 10, Y + 12 + (air ? -1 : 0)); ctx.lineTo(X, Y + 12 + (air ? -1 : 0)); ctx.closePath(); ctx.fill();
+    if (!ghost) { ctx.fillStyle = '#257570'; ctx.fillRect(X + (f > 0 ? 1 : 7), top + 2, 2, 5); }
+    // 頭（ずきん）
+    ctx.fillStyle = ghost ? 'rgba(160,240,255,0.7)' : '#24324a';
+    ctx.fillRect(X + 1, Y - 1 + bob + squash, 8, 7);
+    ctx.fillRect(X + 2, Y - 2 + bob + squash, 6, 1);
+    if (!ghost) {
+      // 顔
+      ctx.fillStyle = '#efe6d2'; ctx.fillRect(X + (f > 0 ? 3 : 2), Y + 1 + bob + squash, 5, 4);
+      ctx.fillStyle = '#1a1a24'; ctx.fillRect(X + (f > 0 ? 5 : 3), Y + 2 + bob + squash, 1, 2); ctx.fillRect(X + (f > 0 ? 7 : 5), Y + 2 + bob + squash, 1, 2);
+      // 背中のランタン
+      const lx = f > 0 ? X - 3 : X + 10;
+      ctx.fillStyle = '#2a2a30'; ctx.fillRect(lx, top - 1, 4, 5);
+      ctx.fillStyle = '#ffd070'; ctx.fillRect(lx + 1, top, 2, 3);
+      // 刀
+      if (p.atkT === 0 || p.atkT === undefined) { ctx.fillStyle = '#c8ccd8'; ctx.fillRect(f > 0 ? X + 8 : X, top + 3, 3, 1); }
+      // 壁はりつき
+      if (p.wall) { ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(p.wall > 0 ? X + 9 : X, Y + 3, 1, 8); }
+    }
+  }
+
+  // ---------- 敵 ----------
+  function drawEnemy(e, s) {
+    const X = Math.round(e.x + (e.shakeX || 0)), Y = Math.round(e.y), f = e.face || 1;
+    const white = e.flash > 0 && e.flash % 4 < 2;
+    const C = c => (white ? '#ffffff' : c);
+    switch (e.type) {
+      case 'crawler': {
+        const leg = Math.floor((frame + e.sx * 7) / 6) % 2;
+        ctx.fillStyle = C('#2a2020'); ctx.fillRect(X + 2 + leg, Y + 8, 2, 2); ctx.fillRect(X + 9 - leg, Y + 8, 2, 2);
+        ctx.fillStyle = C(s.def.theme === 'forge' ? '#9a4a2a' : s.def.theme === 'crystal' ? '#4a6aa0' : '#7a6040');
+        ctx.beginPath(); ctx.ellipse(X + 7, Y + 7, 7, 6, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(X, Y + 6, 14, 3);
+        ctx.fillStyle = C('rgba(255,255,255,0.25)'); ctx.fillRect(X + 4, Y + 2, 4, 1);
+        ctx.fillStyle = C('#ffe0a0'); ctx.fillRect(f > 0 ? X + 11 : X + 1, Y + 5, 2, 2);
+        break;
+      }
+      case 'hopper': {
+        const sq = e.onGround ? 1 : -1;
+        ctx.fillStyle = C('#5a8a3a'); ctx.fillRect(X + 1, Y + 2 + sq, 10, 9 - sq);
+        ctx.fillRect(X + 2, Y + 1 + sq, 8, 1);
+        ctx.fillStyle = C('#2a3a20'); ctx.fillRect(X + 1, Y + 10, 3, 2); ctx.fillRect(X + 8, Y + 10, 3, 2);
+        ctx.fillStyle = C('#fff'); ctx.fillRect(X + (f > 0 ? 6 : 2), Y + 3 + sq, 4, 4);
+        ctx.fillStyle = C('#111'); ctx.fillRect(X + (f > 0 ? 8 : 3), Y + 4 + sq, 2, 2);
+        break;
+      }
+      case 'bat': {
+        const w = e.state === 0 ? 0 : Math.floor(frame / 4) % 2;
+        ctx.fillStyle = C('#4a3a6a');
+        ctx.fillRect(X + 4, Y + 2, 4, 6);
+        if (e.state === 0) { ctx.fillRect(X + 2, Y + 1, 2, 6); ctx.fillRect(X + 8, Y + 1, 2, 6); }
+        else if (w) { ctx.beginPath(); ctx.moveTo(X + 4, Y + 3); ctx.lineTo(X - 3, Y - 2); ctx.lineTo(X, Y + 6); ctx.fill(); ctx.beginPath(); ctx.moveTo(X + 8, Y + 3); ctx.lineTo(X + 15, Y - 2); ctx.lineTo(X + 12, Y + 6); ctx.fill(); }
+        else { ctx.beginPath(); ctx.moveTo(X + 4, Y + 3); ctx.lineTo(X - 3, Y + 8); ctx.lineTo(X + 1, Y + 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(X + 8, Y + 3); ctx.lineTo(X + 15, Y + 8); ctx.lineTo(X + 11, Y + 7); ctx.fill(); }
+        ctx.fillStyle = C('#ff5a6a'); ctx.fillRect(X + 4, Y + 3, 1, 1); ctx.fillRect(X + 7, Y + 3, 1, 1);
+        break;
+      }
+      case 'spitter': {
+        const puff = e.t < 18 ? 1 : 0;
+        ctx.fillStyle = C('#e8d8c0'); ctx.fillRect(X + 4, Y + 8, 6, 6);
+        ctx.fillStyle = C(s.def.theme === 'crystal' ? '#5a7ad0' : '#b0507a');
+        ctx.beginPath(); ctx.ellipse(X + 7, Y + 8 - puff, 7 + puff, 6 + puff, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = C('rgba(255,255,255,0.5)'); ctx.fillRect(X + 3, Y + 4, 2, 2); ctx.fillRect(X + 9, Y + 3, 2, 2);
+        ctx.fillStyle = C('#3a1a2a'); ctx.fillRect(f > 0 ? X + 8 : X + 4, Y + 10, 2, 2);
+        break;
+      }
+      case 'knight': {
+        const st = e.state;
+        ctx.fillStyle = C('#3a3f50'); ctx.fillRect(X + 2, Y + 12, 3, 4); ctx.fillRect(X + 7, Y + 12, 3, 4);
+        ctx.fillStyle = C('#7a8098'); ctx.fillRect(X + 1, Y + 4, 10, 9);
+        ctx.fillStyle = C('#9aa0b8'); ctx.fillRect(X + 2, Y, 8, 6);
+        ctx.fillStyle = C(st === 1 || st === 3 ? '#ff6040' : '#ffd070'); ctx.fillRect(X + (f > 0 ? 5 : 3), Y + 2, 4, 1);
+        // 盾
+        if (st !== 2) {
+          ctx.fillStyle = C('#5a5f78'); ctx.fillRect(f > 0 ? X + 10 : X - 3, Y + 2, 5, 12);
+          ctx.fillStyle = C('#b0b6cc'); ctx.fillRect(f > 0 ? X + 11 : X - 2, Y + 3, 1, 10);
+        } else { ctx.fillStyle = C('#5a5f78'); ctx.fillRect(f > 0 ? X + 9 : X - 1, Y + 10, 4, 6); }
+        break;
+      }
+      case 'wisp': {
+        const r = 4 + Math.sin(frame * 0.2 + e.sx) * 0.6;
+        ctx.fillStyle = C(e.state === 1 ? '#ffffff' : s.def.theme === 'forge' ? '#ffb050' : '#9ffff0');
+        ctx.beginPath(); ctx.arc(X + 5, Y + 5, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(X + 3, Y + 3, 2, 2);
+        ctx.fillStyle = C(s.def.theme === 'forge' ? 'rgba(255,120,40,0.6)' : 'rgba(100,230,220,0.6)');
+        ctx.beginPath(); ctx.moveTo(X + 1, Y + 5); ctx.lineTo(X + 5 - (e.vx || 0) * 4, Y + 14 + Math.sin(frame * 0.3) * 2); ctx.lineTo(X + 9, Y + 5); ctx.fill();
+        break;
+      }
+      case 'rock': {
+        ctx.fillStyle = C('#6a6a74'); ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + 10, Y); ctx.lineTo(X + 5, Y + 14); ctx.fill();
+        ctx.fillStyle = C('#8a8a96'); ctx.fillRect(X + 2, Y + 1, 2, 5);
+        break;
+      }
+      case 'jet': {
+        const by = Y + e.h;
+        ctx.fillStyle = '#3a3a40'; ctx.fillRect(X - 1, by - 4, 14, 4);
+        ctx.fillStyle = '#1a1a1e'; ctx.fillRect(X + 2, by - 3, 8, 2);
+        if (e.phase === 1) { for (let i = 0; i < 2; i++) { ctx.fillStyle = 'rgba(160,140,130,0.5)'; ctx.fillRect(X + 3 + Math.random() * 6, by - 8 - Math.random() * 10, 2, 2); } ctx.fillStyle = 'rgba(255,120,40,0.7)'; ctx.fillRect(X + 2, by - 5, 8, 1); }
+        if (e.phase === 2) {
+          for (let i = 0; i < 6; i++) {
+            const yy = by - 4 - i * 7, w = 10 - i;
+            ctx.fillStyle = i < 2 ? '#fff2a0' : i < 4 ? '#ffb040' : '#ff6020';
+            ctx.fillRect(X + 6 - w / 2 + Math.sin(frame * 0.6 + i) * 1.5, yy - 7, w, 8);
+          }
+        }
+        break;
+      }
+      case 'jar': {
+        ctx.fillStyle = C('#9a6a40'); ctx.fillRect(X + 1, Y + 3, 10, 9); ctx.fillRect(X + 3, Y, 6, 3);
+        ctx.fillStyle = C('#c08a58'); ctx.fillRect(X + 2, Y + 4, 2, 6);
+        ctx.fillStyle = C('#5a3a20'); ctx.fillRect(X + 1, Y + 7, 10, 1);
+        break;
+      }
+    }
+  }
+
+  // ---------- ボス ----------
+  function drawBoss(b, s) {
+    if (b.dead && s.bossDeadT > 80) return;
+    const X = Math.round(b.x), Y = Math.round(b.y), f = b.face || 1;
+    const white = b.flash > 0 && b.flash % 4 < 2;
+    const C = c => (white ? '#ffffff' : c);
+    const appear = clamp((s.arenaT - 40) / 30, 0, 1);
+    ctx.save(); ctx.globalAlpha = appear * (b.alpha === undefined ? 1 : b.alpha);
+    if (b.dead) { ctx.globalAlpha = 1; ctx.translate((Math.random() - 0.5) * 3, 0); }
+    switch (b.type) {
+      case 'beetle': {
+        const rolling = b.state === 'roll';
+        if (rolling) {
+          const a = frame * 0.5 * f;
+          ctx.fillStyle = C('#5a4030'); ctx.beginPath(); ctx.arc(X + 20, Y + 14, 15, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = C('#8a6a48'); ctx.lineWidth = 2;
+          for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(X + 20, Y + 14, 11, a + i * 2.1, a + i * 2.1 + 1); ctx.stroke(); }
+        } else {
+          const sq = b.squash ? 3 : 0, wob = b.wobble || 0;
+          ctx.fillStyle = C('#2a2018');
+          for (let i = 0; i < 3; i++) { const l = Math.floor(frame / 6 + i) % 2; ctx.fillRect(X + 8 + i * 10 + l, Y + 24, 3, 4); }
+          ctx.fillStyle = C('#6a4a30'); ctx.beginPath(); ctx.ellipse(X + 20 + wob, Y + 16 + sq, 20, 14 - sq, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(X + wob, Y + 15 + sq, 40, 9 - sq);
+          ctx.fillStyle = C('#8a6640'); ctx.fillRect(X + 18 + wob, Y + 3 + sq, 2, 20 - sq);
+          ctx.fillStyle = C('rgba(255,255,255,0.18)'); ctx.fillRect(X + 8 + wob, Y + 6 + sq, 8, 2);
+          // 頭と角
+          const hx = f > 0 ? X + 36 : X - 6;
+          ctx.fillStyle = C('#3a2a1c'); ctx.fillRect(hx, Y + 12 + sq, 10, 11);
+          ctx.fillStyle = C('#c0a070'); ctx.beginPath(); ctx.moveTo(hx + (f > 0 ? 8 : 2), Y + 13 + sq); ctx.lineTo(hx + (f > 0 ? 16 : -6), Y + 4 + sq); ctx.lineTo(hx + (f > 0 ? 10 : 0), Y + 16 + sq); ctx.fill();
+          ctx.fillStyle = C(b.state === 'dizzy' ? '#88aaff' : '#ffcc40'); ctx.fillRect(hx + (f > 0 ? 6 : 2), Y + 15 + sq, 2, 2);
+          if (b.state === 'dizzy') { for (let i = 0; i < 3; i++) { const a = frame * 0.15 + i * 2.1; ctx.fillStyle = '#ffe070'; ctx.fillRect(X + 20 + Math.cos(a) * 12, Y - 4 + Math.sin(a) * 3, 2, 2); } }
+        }
+        break;
+      }
+      case 'moth': {
+        const fl = Math.sin((b.flap || 0) * 0.35);
+        const wing = (dx, dy, sx, sy) => { ctx.beginPath(); ctx.moveTo(X + 17, Y + 12); ctx.lineTo(X + 17 + dx * sx, Y + 12 + dy * sy); ctx.lineTo(X + 17 + dx * sx * 0.6, Y + 12 + dy * sy * 1.3 + 6); ctx.closePath(); ctx.fill(); };
+        ctx.fillStyle = C('rgba(120,210,255,0.55)');
+        wing(-1, -1, 24, 14 + fl * 8); wing(1, -1, 24, 14 + fl * 8);
+        ctx.fillStyle = C('rgba(180,240,255,0.6)');
+        wing(-1, 0.6, 18, 10 - fl * 4); wing(1, 0.6, 18, 10 - fl * 4);
+        ctx.fillStyle = C('#3a3a5a'); ctx.beginPath(); ctx.ellipse(X + 17, Y + 13, 6, 11, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = C('#d0e8ff'); ctx.fillRect(X + 14, Y + 6, 2, 2); ctx.fillRect(X + 18, Y + 6, 2, 2);
+        ctx.strokeStyle = C('#9ab'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X + 15, Y + 3); ctx.lineTo(X + 11, Y - 4); ctx.moveTo(X + 19, Y + 3); ctx.lineTo(X + 23, Y - 4); ctx.stroke();
+        if (b.state === 'fanPrep') { ctx.fillStyle = 'rgba(200,245,255,0.8)'; ctx.beginPath(); ctx.arc(X + 17, Y + 13, 4 + (30 - b.t) / 5, 0, Math.PI * 2); ctx.fill(); }
+        break;
+      }
+      case 'golem': {
+        const arm = b.arm || 0;
+        ctx.fillStyle = C('#2a2220'); ctx.fillRect(X + 6, Y + 36, 10, 8); ctx.fillRect(X + 24, Y + 36, 10, 8);
+        ctx.fillStyle = C('#4a3a34'); ctx.fillRect(X + 2, Y + 10, 36, 28);
+        ctx.fillStyle = C('#5a4840'); ctx.fillRect(X + 8, Y, 24, 14);
+        ctx.fillStyle = C('#3a2c28'); ctx.fillRect(X + 2, Y + 24, 36, 2);
+        // 炉の核
+        const glow = b.state === 'breathPrep' || b.state === 'breath' ? '#fff0a0' : '#ff8a30';
+        ctx.fillStyle = C(glow); ctx.fillRect(X + 15, Y + 15, 10, 8);
+        ctx.fillStyle = C('#ffd060'); ctx.fillRect(X + (f > 0 ? 22 : 12), Y + 5, 6, 2);
+        // 腕
+        const ax = f > 0 ? X + 36 : X - 10;
+        const ay = Y + 12 - arm * 22;
+        ctx.fillStyle = C('#5a4840'); ctx.fillRect(ax, ay, 12, 22);
+        ctx.fillStyle = C('#3a2c28'); ctx.fillRect(ax, ay + 18, 12, 6);
+        const bx = f > 0 ? X - 6 : X + 34;
+        ctx.fillStyle = C('#4a3a34'); ctx.fillRect(bx, Y + 14, 10, 18);
+        if (b.tired) { ctx.fillStyle = 'rgba(200,200,200,0.5)'; ctx.fillRect(X + 18 + Math.sin(frame * 0.2) * 4, Y - 6 - (frame % 20) / 3, 3, 3); }
+        break;
+      }
+      case 'eater': {
+        const t = frame;
+        const halo = ctx.createRadialGradient(X + 18, Y + 18, 10, X + 18, Y + 18, 34);
+        halo.addColorStop(0, 'rgba(140,80,255,0.45)'); halo.addColorStop(1, 'rgba(140,80,255,0)');
+        ctx.fillStyle = halo; ctx.fillRect(X - 16, Y - 16, 68, 68);
+        ctx.fillStyle = C('#140f22');
+        ctx.beginPath(); ctx.arc(X + 18, Y + 18, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = C('rgba(170,120,255,0.7)'); ctx.lineWidth = 1; ctx.stroke();
+        // 触手
+        ctx.strokeStyle = C('#2a1f48'); ctx.lineWidth = 3;
+        for (let i = 0; i < 6; i++) {
+          const a = i * Math.PI / 3 + Math.sin(t * 0.03) * 0.3;
+          ctx.beginPath(); ctx.moveTo(X + 18 + Math.cos(a) * 14, Y + 18 + Math.sin(a) * 14);
+          ctx.quadraticCurveTo(X + 18 + Math.cos(a + 0.4) * 26, Y + 18 + Math.sin(a + 0.4) * 26 + Math.sin(t * 0.1 + i) * 4, X + 18 + Math.cos(a) * 32, Y + 18 + Math.sin(a) * 32);
+          ctx.stroke();
+        }
+        // 目
+        const ex = clamp((cx(s.p) - (X + 18)) / 30, -1, 1) * 4, ey = clamp((cy(s.p) - (Y + 18)) / 30, -1, 1) * 3;
+        ctx.fillStyle = C('#e8e0ff'); ctx.beginPath(); ctx.ellipse(X + 18, Y + 18, 9, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = C(b.state === 'beamPrep' ? '#ff4a8a' : '#7a3aff'); ctx.beginPath(); ctx.arc(X + 18 + ex, Y + 18 + ey, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#000'; ctx.fillRect(X + 17 + ex, Y + 16 + ey, 2, 4);
+        break;
+      }
+    }
+    ctx.restore();
+  }
+
+  // ---------- 弾 ----------
+  function drawProj(q) {
+    const X = Math.round(q.x), Y = Math.round(q.y), w = q.w, h = q.h;
+    switch (q.kind) {
+      case 'spit': ctx.fillStyle = '#c070a0'; ctx.beginPath(); ctx.arc(X + w / 2, Y + h / 2, 4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#f0b0d0'; ctx.fillRect(X + 2, Y + 2, 2, 2); break;
+      case 'pebble': ctx.fillStyle = '#7a6a5a'; ctx.fillRect(X, Y + 1, w, h - 2); ctx.fillRect(X + 1, Y, w - 2, h); ctx.fillStyle = '#9a8a78'; ctx.fillRect(X + 2, Y + 2, 3, 2); break;
+      case 'wave': ctx.fillStyle = 'rgba(220,200,170,0.85)'; for (let i = 0; i < 3; i++) ctx.fillRect(X + i * 4 + (frame % 2), Y + h - 3 - i * 3, 5, 3 + i * 3); break;
+      case 'shard': case 'icicle': ctx.fillStyle = '#bff2ff'; ctx.beginPath(); if (q.kind === 'icicle') { ctx.moveTo(X, Y); ctx.lineTo(X + w, Y); ctx.lineTo(X + w / 2, Y + h); } else { ctx.moveTo(X + w / 2, Y); ctx.lineTo(X + w, Y + h / 2); ctx.lineTo(X + w / 2, Y + h); ctx.lineTo(X, Y + h / 2); } ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(X + w / 2 - 1, Y + 2, 1, 3); break;
+      case 'fire': ctx.fillStyle = '#ff7020'; ctx.beginPath(); ctx.arc(X + 5, Y + 5, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ffe070'; ctx.fillRect(X + 3, Y + 3, 4, 4); break;
+      case 'pillar': for (let i = 0; i < 9; i++) { const yy = Y + h - (i + 1) * 8, ww = w - (i > 5 ? i - 4 : 0) * 2; ctx.fillStyle = i < 3 ? '#fff0a0' : i < 6 ? '#ffa040' : '#ff5020'; ctx.fillRect(X + (w - ww) / 2 + Math.sin(frame * 0.7 + i) * 1.5, yy, ww, 9); } break;
+      case 'orb': ctx.fillStyle = '#5a2aa0'; ctx.beginPath(); ctx.arc(X + 5, Y + 5, 6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#d0b0ff'; ctx.beginPath(); ctx.arc(X + 5, Y + 5, 3, 0, Math.PI * 2); ctx.fill(); break;
+      case 'tendril': { const k = Math.min(1, q.t / 6); ctx.fillStyle = '#1a1230'; ctx.beginPath(); ctx.moveTo(X, Y + h); ctx.lineTo(X + w / 2 + Math.sin(frame * 0.4) * 2, Y + h - h * k); ctx.lineTo(X + w, Y + h); ctx.fill(); ctx.fillStyle = '#7a3aff'; ctx.fillRect(X + w / 2 - 1, Y + h - h * k + 6, 2, h * k - 8); break; }
+      case 'beam': ctx.fillStyle = 'rgba(230,200,255,0.95)'; ctx.fillRect(X, Y + 2, w, h - 4); ctx.fillStyle = '#fff'; ctx.fillRect(X, Y + h / 2 - 1, w, 2); ctx.fillStyle = 'rgba(160,100,255,0.5)'; ctx.fillRect(X, Y - 2, w, h + 4); break;
+      case 'light': ctx.fillStyle = '#ffd070'; ctx.fillRect(X, Y + 1, w, h - 2); ctx.fillStyle = '#fff6d0'; ctx.fillRect(X + 2, Y + 3, w - 4, 2); ctx.fillStyle = 'rgba(255,200,100,0.5)'; ctx.fillRect(X - (q.vx > 0 ? 6 : -w), Y + 3, 6, 2); break;
+      default: ctx.fillStyle = '#fff'; ctx.fillRect(X, Y, w, h);
+    }
+  }
+
+  function drawPart(q) {
+    const a = q.fade ? 1 - q.t / q.life : 1;
+    if (q.ring) {
+      ctx.strokeStyle = q.color; ctx.globalAlpha = a; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(q.x, q.y, q.size + q.t * 1.6, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; return;
+    }
+    ctx.globalAlpha = q.twinkle ? a * (0.4 + 0.6 * Math.abs(Math.sin(q.t * 0.15))) : a;
+    ctx.fillStyle = q.color; ctx.fillRect(Math.round(q.x), Math.round(q.y), q.size, q.size);
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------- 明かり ----------
+  function drawLight(s, ox, oy) {
+    const dark = clamp(s.def.dark + (s.darkBoost || 0), 0, 0.95);
+    if (dark <= 0.01) return;
+    lctx.globalCompositeOperation = 'source-over';
+    lctx.clearRect(0, 0, VW, VH);
+    lctx.fillStyle = `rgba(4,3,10,${dark})`; lctx.fillRect(0, 0, VW, VH);
+    lctx.globalCompositeOperation = 'destination-out';
+    const L = (x, y, r, a = 1) => {
+      x -= ox; y -= oy;
+      if (x < -r || y < -r || x > VW + r || y > VH + r) return;
+      const g = lctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.55, `rgba(0,0,0,${a * 0.55})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+      lctx.fillStyle = g; lctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    const p = s.p;
+    const flick = 1 + Math.sin(frame * 0.13) * 0.03 + Math.sin(frame * 0.37) * 0.02;
+    if (!(p.deadT > 0 && p.deadT < 70)) L(cx(p), cy(p) - 2, (s.def.dark > 0.6 ? 96 : 120) * flick, 1);
+    for (const b of s.beacons) L(cx(b), b.y + 4, b.lit ? 90 * flick : 26, b.lit ? 1 : 0.4);
+    for (const e of s.enemies) {
+      if (e.dead) continue;
+      if (e.type === 'wisp') L(cx(e), cy(e), 48, 0.9);
+      else if (e.type === 'jet' && e.phase === 2) L(cx(e), e.y + e.h - 20, 60, 0.9);
+      else if (e.type === 'knight') L(cx(e), e.y + 2, 14, 0.5);
+    }
+    for (const q of s.projs) {
+      if (q.kind === 'light') L(q.x + q.w / 2, q.y + q.h / 2, 60, 1);
+      else if (q.kind === 'fire' || q.kind === 'pillar') L(q.x + q.w / 2, q.y + q.h / 2, 40, 0.8);
+      else if (q.kind === 'orb' || q.kind === 'beam') L(q.x + q.w / 2, q.y + q.h / 2, 30, 0.7);
+      else L(q.x + q.w / 2, q.y + q.h / 2, 16, 0.4);
+    }
+    for (const k of s.picks) if (k.kind === 'shard' || k.kind === 'relic') L(cx(k), cy(k), 20, 0.5);
+    if (s.boss && !s.boss.dead && s.arenaT > 40) {
+      const b = s.boss;
+      if (b.type === 'golem') L(cx(b), b.y + 19, 70, 0.8);
+      else if (b.type === 'moth') L(cx(b), cy(b), 60, 0.6);
+      else if (b.type === 'eater') L(cx(b), cy(b), 72, 0.75 * (b.alpha || 0));
+      else L(cx(b), cy(b), 50, 0.5);
+    }
+    // 液体（溶岩・水晶の光）
+    const x0 = Math.floor(ox / T), x1 = Math.ceil((ox + VW) / T), y0 = Math.floor(oy / T), y1 = Math.ceil((oy + VH) / T);
+    const liq = s.def.theme === 'forge' ? 0.9 : 0.35;
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx += 2) {
+      if (tileAt(s, tx, ty) === TL.LIQUID && tileAt(s, tx, ty - 1) !== TL.LIQUID) L(tx * T + 8, ty * T + 4, s.def.theme === 'forge' ? 48 : 26, liq);
+    }
+    ctx.drawImage(light, 0, 0);
+    // 色つきの光（加算）
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const G = (x, y, r, c, a) => { x -= ox; y -= oy; if (x < -r || y < -r || x > VW + r || y > VH + r) return; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(c, a)); g.addColorStop(1, rgba(c, 0)); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };
+    if (!(p.deadT > 0)) G(cx(p) - p.face * 6, p.y + 6, 40, [255, 200, 120], 0.12);
+    for (const b of s.beacons) if (b.lit) G(cx(b), b.y + 4, 40, [255, 190, 90], 0.25);
+    for (const q of s.projs) if (q.kind === 'light') G(q.x + q.w / 2, q.y + q.h / 2, 26, [255, 210, 120], 0.4); else if (q.kind === 'fire' || q.kind === 'pillar') G(q.x + q.w / 2, q.y + q.h / 2, 24, [255, 120, 40], 0.35);
+    if (s.def.theme === 'forge') for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx += 3) if (tileAt(s, tx, ty) === TL.LIQUID && tileAt(s, tx, ty - 1) !== TL.LIQUID) G(tx * T + 8, ty * T, 40, [255, 100, 30], 0.18);
+    ctx.restore();
+  }
+
+  // ---------- 画面上の表示（体力・ゲージ） ----------
+  function drawHud(s) {
+    const p = s.p;
+    for (let i = 0; i < p.maxHp; i++) {
+      const X = 8 + i * 13, Y = 8;
+      if (i < p.hp) drawFlame(X, Y, true); else drawFlame(X, Y, false);
+    }
+    // ゲージ
+    const mx = 8, my = 23;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(mx - 1, my - 1, 62, 6);
+    ctx.fillStyle = '#6a5a3a'; ctx.fillRect(mx, my, 60, 4);
+    ctx.fillStyle = p.meter >= 33 ? '#ffd070' : '#b89048'; ctx.fillRect(mx, my, Math.round(60 * p.meter / 99), 4);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(mx + 20, my, 1, 4); ctx.fillRect(mx + 40, my, 1, 4);
+    // ボスの体力
+    const b = s.boss;
+    if (b && !b.dead && s.arenaT > 70) {
+      const w = 200, x = (VW - w) / 2, y = VH - 14;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 2, y - 2, w + 4, 8);
+      ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x, y, w, 4);
+      ctx.fillStyle = b.hp <= b.maxHp / 2 ? '#ff7050' : '#e0c060'; ctx.fillRect(x, y, Math.round(w * b.hp / b.maxHp), 4);
+    }
+  }
+  function drawFlame(X, Y, on) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(X - 1, Y - 1, 12, 13);
+    if (on) {
+      const fl = Math.sin(frame * 0.2 + X) > 0 ? 1 : 0;
+      ctx.fillStyle = '#ff8a30'; ctx.fillRect(X + 2, Y + 3, 6, 7); ctx.fillRect(X + 3, Y + 1 - fl, 4, 3);
+      ctx.fillStyle = '#ffe070'; ctx.fillRect(X + 3, Y + 5, 4, 4); ctx.fillRect(X + 4, Y + 3 - fl, 2, 2);
+      ctx.fillStyle = '#fff'; ctx.fillRect(X + 4, Y + 7, 2, 2);
+    } else {
+      ctx.fillStyle = '#3a3a44'; ctx.fillRect(X + 2, Y + 3, 6, 7); ctx.fillRect(X + 3, Y + 1, 4, 3);
+    }
+  }
+
+  return { draw, tick, onFx, resetLevel, cam };
+}

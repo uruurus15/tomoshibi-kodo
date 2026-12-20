@@ -1,0 +1,73 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #07060b; color: #eee6d4; font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif; overflow: hidden; }
+body { display: flex; align-items: center; justify-content: center; }
+#wrap { position: relative; width: 960px; height: 540px; --k: 2; font-size: calc(var(--k) * 7px); }
+#game { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
+
+/* ---- HUD ---- */
+#hud { position: absolute; inset: 0; pointer-events: none; display: none; }
+#hud.on { display: block; }
+#hud-right { position: absolute; top: 0.6em; right: 0.8em; display: flex; align-items: center; gap: 0.6em; text-shadow: 0 1px 0 #000, 0 0 4px #000; font-size: 1.2em; }
+.shardico { width: 0.8em; height: 0.8em; background: #ffd76a; transform: rotate(45deg); display: inline-block; box-shadow: 0 0 6px #ffd76a; }
+#hud-time { font-variant-numeric: tabular-nums; min-width: 4.8em; text-align: right; opacity: 0.9; }
+#b-pause { pointer-events: auto; font-size: 0.8em; padding: 0.1em 0.5em; background: rgba(0,0,0,0.4); color: #eee; border: 1px solid #666; border-radius: 4px; cursor: pointer; }
+#bossname { position: absolute; bottom: 2.6em; left: 0; right: 0; text-align: center; font-size: 1.1em; letter-spacing: 0.2em; text-shadow: 0 1px 0 #000, 0 0 6px #000; opacity: 0; transition: opacity .4s; }
+#bossname.on { opacity: 1; }
+#sign { position: absolute; left: 50%; bottom: 3.2em; transform: translateX(-50%); max-width: 80%; padding: 0.6em 1em; background: rgba(20,16,12,0.88); border: 1px solid #8a6a48; border-radius: 6px; font-size: 1.15em; line-height: 1.5; opacity: 0; transition: opacity .2s; text-align: center; }
+#sign.on { opacity: 1; }
+#msg { position: absolute; left: 50%; top: 3.4em; transform: translateX(-50%); padding: 0.4em 1em; background: rgba(0,0,0,0.6); border-radius: 20px; font-size: 1.1em; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+#msg.on { opacity: 1; }
+
+#banner { position: absolute; left: 0; right: 0; top: 34%; text-align: center; pointer-events: none; opacity: 0; text-shadow: 0 2px 0 #000, 0 0 12px #000; }
+#banner small { display: block; font-size: 1.1em; letter-spacing: 0.4em; color: #d8c8a0; }
+#banner b { display: block; font-size: 2.6em; letter-spacing: 0.25em; color: #fff4d8; font-weight: normal; }
+#banner.go { animation: bn 2.8s ease forwards; }
+@keyframes bn { 0% { opacity: 0; transform: translateY(8px); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---- 画面 ---- */
+.scr { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 0.8em; padding: 1.5em; text-align: center; }
+.scr.on { display: flex; }
+.scr.dim { background: rgba(5,4,10,0.72); }
+#scr-title { background: linear-gradient(180deg, rgba(5,4,10,0.25), rgba(5,4,10,0.6)); }
+.logo { font-size: 4.2em; letter-spacing: 0.18em; color: #fff0c8; text-shadow: 0 0 18px rgba(255,190,90,0.7), 0 3px 0 #3a2410; }
+.logo small { display: block; font-size: 0.24em; letter-spacing: 0.6em; color: #d8b888; text-shadow: none; }
+.lead { font-size: 1.2em; line-height: 1.8; color: #e8dcc4; text-shadow: 0 1px 2px #000; margin: 0.2em 0 0.6em; }
+.tips { font-size: 1em; line-height: 1.7; color: #cbbfa8; max-width: 85%; }
+h2 { font-weight: normal; letter-spacing: 0.3em; font-size: 1.9em; margin: 0 0 0.4em; color: #fff0c8; text-shadow: 0 0 10px rgba(255,190,90,0.5); }
+.menu { display: flex; flex-direction: column; gap: 0.5em; min-width: 14em; }
+.menu.row { flex-direction: row; flex-wrap: wrap; justify-content: center; min-width: 0; }
+button { font: inherit; }
+.menu button, .stage { font-size: 1.3em; padding: 0.45em 1.4em; background: rgba(30,24,18,0.85); color: #f3e8d0; border: 1px solid #6a5238; border-radius: 6px; cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
+.menu button:hover, .menu button:focus, .stage:hover, .stage:focus { outline: none; background: rgba(90,62,30,0.95); border-color: #ffcf7a; box-shadow: 0 0 10px rgba(255,190,90,0.45); }
+.menu button:active { transform: scale(0.97); }
+#ver { position: absolute; bottom: 0.6em; right: 0.8em; font-size: 0.85em; opacity: 0.5; }
+
+#stages { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7em; width: 86%; }
+.stage { display: grid; grid-template-columns: 2.2em 1fr; grid-template-rows: auto auto; text-align: left; padding: 0.6em 0.9em; font-size: 1.1em; }
+.stage .no { grid-row: span 2; font-size: 1.8em; color: #ffcf7a; align-self: center; }
+.stage .nm { font-size: 1.25em; }
+.stage .best { font-size: 0.85em; opacity: 0.8; }
+.stage.moss { border-left: 4px solid #6f9a4c; } .stage.crystal { border-left: 4px solid #58c8ff; } .stage.forge { border-left: 4px solid #e0602a; } .stage.abyss { border-left: 4px solid #4ad0c0; }
+.stage.locked { opacity: 0.45; cursor: default; }
+.rank { font-style: normal; font-weight: bold; }
+.rank.rS { color: #ffe070; } .rank.rA { color: #9fe0ff; } .rank.rB { color: #b8e0a0; } .rank.rC { color: #c8b8a8; }
+
+.keys { border-collapse: collapse; font-size: 1.05em; }
+.keys th { text-align: right; padding: 0.25em 1em; color: #ffcf7a; font-weight: normal; white-space: nowrap; }
+.keys td { text-align: left; padding: 0.25em 0.5em; }
+
+#res-body .rtitle { font-size: 1.6em; letter-spacing: 0.2em; color: #fff0c8; }
+#res-body > .rank { font-size: 4.5em; line-height: 1; margin: 0.1em 0; text-shadow: 0 0 20px currentColor; }
+#res-body table { margin: 0 auto; font-size: 1.15em; }
+#res-body th { text-align: right; padding: 0.15em 1em; color: #cbb48a; font-weight: normal; }
+#res-body td { text-align: left; }
+.newrec { color: #ffe070; margin-top: 0.4em; }
+.reward { margin-top: 0.7em; padding: 0.5em 1em; border: 1px solid #ffcf7a; border-radius: 6px; background: rgba(80,56,20,0.5); font-size: 1.1em; line-height: 1.6; }
+
+/* ---- タッチ ---- */
+#touch { display: none; }
+.touch #touch { display: block; }
+#touch button { position: absolute; width: 3.6em; height: 3.6em; border-radius: 50%; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3); color: rgba(255,255,255,0.7); font-size: 1.1em; touch-action: none; user-select: none; -webkit-user-select: none; }
+#touch button.on { background: rgba(255,210,120,0.35); }
+.tl { left: 0.6em; bottom: 2.2em; } .tr { left: 5.2em; bottom: 2.2em; } .tu { left: 2.9em; bottom: 5.4em; } .td { left: 2.9em; bottom: -0.6em; }
+.tj { right: 0.6em; bottom: 1.4em; } .tx { right: 4.8em; bottom: 0.8em; } .ts { right: 1.4em; bottom: 5.4em; } .ta { right: 5.6em; bottom: 4.8em; }

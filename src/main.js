@@ -1,0 +1,189 @@
+// main.js — 画面の切り替え・ループ・入出力
+import { newGame, step, result, LEVELS } from './sim.js';
+import { VW, VH, K } from './core.js';
+import { createRenderer } from './render.js';
+import { readInput, onKey, setupTouch } from './input.js';
+import * as audio from './audio.js';
+import { VERSION } from './version.js';
+import { REWARD_TEXT } from './levels.js';
+
+const $ = id => document.getElementById(id);
+const canvas = $('game');
+const R = createRenderer(canvas);
+const wrap = $('wrap');
+
+let s = null, mode = 'title', acc = 0, lastT = 0, demo = true;
+let save = loadSave();
+let shownBoss = false;
+
+function loadSave() { try { return Object.assign({ unlocked: 1, best: {} }, JSON.parse(localStorage.getItem('tomoshibi.save') || '{}')); } catch (e) { return { unlocked: 1, best: {} }; } }
+function writeSave() { try { localStorage.setItem('tomoshibi.save', JSON.stringify(save)); } catch (e) { /* 無視 */ } }
+
+// ---------- 画面の大きさ ----------
+function fit() {
+  const sc = Math.min(window.innerWidth / VW, window.innerHeight / VH);
+  const k = sc >= 2 ? Math.floor(sc * 4) / 4 : sc;
+  wrap.style.width = Math.floor(VW * k) + 'px'; wrap.style.height = Math.floor(VH * k) + 'px';
+  wrap.style.setProperty('--k', k);
+}
+window.addEventListener('resize', fit); fit();
+
+// ---------- 画面の切り替え ----------
+const screens = ['title', 'select', 'howto', 'pause', 'result', 'ending'];
+function show(name) {
+  mode = name;
+  for (const n of screens) $('scr-' + n).classList.toggle('on', n === name);
+  $('hud').classList.toggle('on', name === 'play' || name === 'pause');
+  const first = name !== 'play' && $('scr-' + name).querySelector('button:not([disabled])');
+  if (first) first.focus();
+}
+
+function fmtTime(t) { const m = Math.floor(t / 60), sec = Math.floor(t % 60), cs = Math.floor((t * 100) % 100); return `${m}:${String(sec).padStart(2, '0')}.${String(cs).padStart(2, '0')}`; }
+
+function startDemo() {
+  demo = true;
+  s = newGame(Math.min(save.unlocked, LEVELS.length) - 1, { god: true });
+  R.resetLevel(s);
+}
+
+function startStage(i) {
+  audio.unlock();
+  demo = false; shownBoss = false;
+  s = newGame(i, { maxHp: 5 });
+  R.resetLevel(s);
+  show('play');
+  banner(`ステージ ${i + 1}`, LEVELS[i].name);
+  acc = 0;
+}
+
+function banner(small, big) {
+  const b = $('banner');
+  b.innerHTML = `<small>${small}</small><b>${big}</b>`;
+  b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+}
+
+function buildSelect() {
+  const box = $('stages'); box.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const best = save.best[L.id];
+    const locked = i + 1 > save.unlocked;
+    const btn = document.createElement('button');
+    btn.className = 'stage ' + L.theme + (locked ? ' locked' : '');
+    btn.disabled = locked;
+    btn.innerHTML = `<span class="no">${i + 1}</span><span class="nm">${locked ? '？？？' : L.name}</span>` +
+      (best ? `<span class="best"><em class="rank r${best.rank}">${best.rank}</em> ${fmtTime(best.time)}　欠片 ${best.shards}/${best.shardTotal}${best.relic ? '　🏮' : ''}</span>` : `<span class="best">${locked ? '前のステージをクリアすると開く' : 'まだクリアしていない'}</span>`);
+    btn.onclick = () => { audio.play('ok'); startStage(i); };
+    box.appendChild(btn);
+  });
+}
+
+function showResult() {
+  const r = result(s), L = s.def;
+  const prev = save.best[L.id];
+  const better = !prev || 'SABC'.indexOf(r.rank) < 'SABC'.indexOf(prev.rank) || ('SABC'.indexOf(r.rank) === 'SABC'.indexOf(prev.rank) && r.time < prev.time);
+  if (better) save.best[L.id] = r;
+  save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, s.stage + 2));
+  if (s.stage === LEVELS.length - 1) save.cleared = true;
+  writeSave();
+  const rw = L.reward ? REWARD_TEXT[L.reward] : null;
+  $('res-body').innerHTML = `
+    <div class="rtitle">${L.name} 踏破</div>
+    <div class="rank r${r.rank}">${r.rank}</div>
+    <table>
+      <tr><th>時間</th><td>${fmtTime(r.time)} <small>(目安 ${fmtTime(L.par)})</small></td></tr>
+      <tr><th>倒れた回数</th><td>${r.deaths}</td></tr>
+      <tr><th>灯の欠片</th><td>${r.shards} / ${r.shardTotal}</td></tr>
+      <tr><th>古いランタン</th><td>${r.relic ? '見つけた' : '見つけていない'}</td></tr>
+    </table>
+    ${better && prev ? '<div class="newrec">自己ベスト更新！</div>' : ''}
+    ${rw ? `<div class="reward">新しい力 <b>「${rw.name}」</b><br><small>${rw.how}（次のステージから使える）</small></div>` : ''}`;
+  const next = $('res-next');
+  next.style.display = s.stage < LEVELS.length - 1 ? '' : 'none';
+  $('res-end').style.display = s.stage === LEVELS.length - 1 ? '' : 'none';
+  show('result');
+  audio.play('relic');
+}
+
+// ---------- ボタン ----------
+$('b-start').onclick = () => { audio.unlock(); audio.play('ok'); buildSelect(); show('select'); };
+$('b-howto').onclick = () => { audio.unlock(); audio.play('click'); show('howto'); };
+$('b-sound').onclick = () => { audio.unlock(); audio.setOn(!audio.isOn()); updSound(); audio.play('click'); };
+$('b-sel-back').onclick = () => { audio.play('click'); show('title'); };
+$('b-how-back').onclick = () => { audio.play('click'); show('title'); };
+$('b-resume').onclick = () => { audio.play('click'); show('play'); };
+$('b-retry').onclick = () => { audio.play('click'); startStage(s.stage); };
+$('b-quit').onclick = () => { audio.play('click'); startDemo(); buildSelect(); show('select'); };
+$('res-next').onclick = () => { audio.play('ok'); startStage(s.stage + 1); };
+$('res-retry').onclick = () => { audio.play('click'); startStage(s.stage); };
+$('res-sel').onclick = () => { audio.play('click'); startDemo(); buildSelect(); show('select'); };
+$('res-end').onclick = () => { audio.play('ok'); show('ending'); };
+$('b-end-title').onclick = () => { audio.play('click'); startDemo(); show('title'); };
+$('b-pause').onclick = () => { if (mode === 'play') { show('pause'); } };
+function updSound() { $('b-sound').textContent = audio.isOn() ? '音：あり' : '音：なし'; }
+updSound();
+$('ver').textContent = 'ver ' + VERSION;
+
+// メニューのキー操作
+onKey((code) => {
+  audio.unlock();
+  if (mode === 'play') {
+    if (code === 'Escape' || code === 'Enter' || code === 'KeyP' || code === 'Pause') show('pause');
+    return;
+  }
+  const scr = $('scr-' + mode); if (!scr) return;
+  const btns = [...scr.querySelectorAll('button:not([disabled])')].filter(b => b.offsetParent !== null);
+  if (!btns.length) return;
+  let i = btns.indexOf(document.activeElement);
+  if (code === 'ArrowDown' || code === 'ArrowRight' || code === 'PadDown' || code === 'PadRight' || code === 'KeyS' || code === 'KeyD') { i = (i + 1) % btns.length; btns[i].focus(); audio.play('click', 0.5); }
+  else if (code === 'ArrowUp' || code === 'ArrowLeft' || code === 'PadUp' || code === 'PadLeft' || code === 'KeyW' || code === 'KeyA') { i = (i - 1 + btns.length) % btns.length; btns[i].focus(); audio.play('click', 0.5); }
+  else if (code === 'KeyZ' || code === 'Enter' || code === 'Space' || code === 'PadOk' || code === 'KeyJ') { (btns[i] || btns[0]).click(); }
+  else if (code === 'KeyX' || code === 'Escape' || code === 'PadBack' || code === 'Pause') {
+    const back = scr.querySelector('[data-back]'); if (back) back.click();
+  }
+});
+
+// ---------- ループ ----------
+const DT = 1000 / 60;
+function frame(t) {
+  requestAnimationFrame(frame);
+  if (!lastT) lastT = t;
+  acc += Math.min(100, t - lastT); lastT = t;
+  let n = 0;
+  while (acc >= DT && n < 5) {
+    acc -= DT; n++;
+    if (mode === 'play' || demo) tickGame();
+  }
+  if (s) { R.draw(s, !demo); updHud(); }
+}
+function tickGame() {
+  const inp = demo ? 0 : readInput();
+  step(s, inp);
+  for (const e of s.fx) { if (e.t === 'snd') { if (!demo) audio.play(e.n, e.v); } else R.onFx(s, e); }
+  R.tick(s);
+  if (!demo) {
+    if (s.arena && s.arenaT === 62 && !shownBoss) { shownBoss = true; banner(s.boss.sub || '', s.boss.name); }
+    if (s.cleared && s.clearT === 30) showResult();
+  }
+}
+
+function updHud() {
+  if (demo) return;
+  $('hud-shard').textContent = `${s.shards} / ${s.shardTotal}`;
+  $('hud-time').textContent = fmtTime(s.timeF / 60);
+  $('hud-relic').style.display = s.relic ? '' : 'none';
+  const sg = $('sign');
+  if (s.nearSign && s.nearSign.text) { if (sg.textContent !== s.nearSign.text) sg.textContent = s.nearSign.text; sg.classList.add('on'); }
+  else sg.classList.remove('on');
+  const m = $('msg');
+  if (s.msg) { if (m.textContent !== s.msg.text) m.textContent = s.msg.text; m.classList.add('on'); } else m.classList.remove('on');
+  const bn = $('bossname');
+  if (s.boss && !s.boss.dead && s.arenaT > 70) { bn.textContent = s.boss.name; bn.classList.add('on'); } else bn.classList.remove('on');
+}
+
+setupTouch(document.body);
+startDemo();
+show('title');
+requestAnimationFrame(frame);
+
+// 検証用
+window.__tm = { get s() { return s; }, startStage, show, step, newGame, K, setDemo: v => (demo = v), R };

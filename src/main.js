@@ -198,6 +198,7 @@ function buildSelect() {
   });
 }
 
+let resTimers = [];
 function showResult() {
   const r = result(s), L = s.def;
   const ghostNew = s.hard || save.slow ? false : saveGhost(L.id, r.time);
@@ -227,7 +228,17 @@ function showResult() {
   next.style.display = s.stage < LEVELS.length - 1 ? '' : 'none';
   $('res-end').style.display = s.stage === LEVELS.length - 1 ? '' : 'none';
   show('result');
-  audio.play('relic');
+  // 順に出す演出（行ごとに小さな音、印が押されたら揺れて灯籠が浮かぶ）
+  const body = $('res-body'), scr = $('scr-result');
+  body.classList.remove('reveal'); void body.offsetWidth; body.classList.add('reveal');
+  for (const el of scr.querySelectorAll('.lant')) el.remove();
+  resTimers.forEach(clearTimeout); resTimers = [];
+  for (let i = 0; i < 5; i++) resTimers.push(setTimeout(() => audio.play('click'), 250 + i * 200));
+  resTimers.push(setTimeout(() => {
+    audio.play(r.rank === 'S' ? 'relic' : 'chime'); scr.classList.remove('shake'); void scr.offsetWidth; scr.classList.add('shake');
+    const n = r.rank === 'S' ? 14 : r.rank === 'A' ? 9 : 5;
+    for (let i = 0; i < n; i++) { const l = document.createElement('div'); l.className = 'lant'; l.style.left = (6 + Math.random() * 88) + '%'; l.style.setProperty('--dx', ((Math.random() - 0.5) * 80) + 'px'); l.style.animationDuration = (5 + Math.random() * 4) + 's'; l.style.animationDelay = (Math.random() * 1.6) + 's'; scr.appendChild(l); }
+  }, 1500));
 }
 
 // ---------- ボタン ----------
@@ -321,4 +332,4 @@ show('title');
 requestAnimationFrame(frame);
 
 // 検証用
-window.__tm = { get s() { return s; }, startStage, show, step, newGame, K, setDemo: v => (demo = v), R };
+window.__tm = { get s() { return s; }, startStage, show, step, newGame, K, setDemo: v => (demo = v), R, showResult };

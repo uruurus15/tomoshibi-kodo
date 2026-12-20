@@ -105,3 +105,19 @@ button { font: inherit; }
 #achpop i { font-style: normal; font-size: 0.78em; opacity: 0.85; }
 #achpop.go { animation: achpop 2.5s ease both; }
 @keyframes achpop { 0% { opacity: 0; transform: translateX(20px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(10px); } }
+
+/* 結果: 行が順に出て、最後に印がドンと押される。灯籠が浮かぶ */
+#res-body.reveal table tr { opacity: 0; transform: translateX(-12px); animation: rowin 0.32s ease-out forwards; }
+#res-body.reveal table tr:nth-child(1) { animation-delay: 0.25s; } #res-body.reveal table tr:nth-child(2) { animation-delay: 0.45s; }
+#res-body.reveal table tr:nth-child(3) { animation-delay: 0.65s; } #res-body.reveal table tr:nth-child(4) { animation-delay: 0.85s; }
+#res-body.reveal table tr:nth-child(5) { animation-delay: 1.05s; }
+@keyframes rowin { to { opacity: 1; transform: none; } }
+#res-body.reveal > .rank { opacity: 0; animation: stamp 0.42s cubic-bezier(.2,1.6,.4,1) 1.35s forwards; }
+@keyframes stamp { 0% { opacity: 0; transform: scale(3.2) rotate(-14deg); } 60% { opacity: 1; transform: scale(0.92) rotate(3deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+#res-body.reveal .newrec, #res-body.reveal .reward { opacity: 0; animation: rowin 0.4s ease-out 1.8s forwards; }
+#scr-result.shake { animation: rshake 0.28s linear; }
+@keyframes rshake { 20% { transform: translate(-4px, 2px); } 40% { transform: translate(3px, -3px); } 60% { transform: translate(-2px, 2px); } 80% { transform: translate(2px, 0); } }
+.lant { position: absolute; bottom: -30px; width: 14px; height: 18px; border-radius: 5px 5px 7px 7px; background: radial-gradient(circle at 50% 60%, #fff4c0, #ffb050 55%, #d0602a); box-shadow: 0 0 14px 4px rgba(255,170,80,0.55); pointer-events: none; animation: lantup linear forwards; }
+.lant::before { content: ''; position: absolute; left: 4px; top: -3px; width: 6px; height: 3px; background: #6a3a20; border-radius: 2px; }
+@keyframes lantup { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate(var(--dx), -110vh); opacity: 0.2; } }
+#scr-result { overflow: hidden; }

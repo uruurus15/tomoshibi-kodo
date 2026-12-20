@@ -1,6 +1,7 @@
 // render.js — canvas への描画（ドット絵ふう・手続き描画）
 import { T, VW, VH, TL, tileAt, cx, cy, clamp } from './core.js';
 import { attackBox } from './sim.js';
+import { COSTUMES } from './levels.js';
 
 export const THEMES = {
   moss: { sky: ['#10161c', '#1c2826'], rock: '#3a3d45', rock2: '#2c2e36', spot: '#45495a', edge: '#23242b', top: '#5f8f45', top2: '#97c463', liquid: 'rgba(70,140,90,0.82)', liquidTop: '#8fe0a8', far: '#18211f', mid: '#202b28', glow: [255, 220, 150], amb: [150, 200, 130], plank: '#7a5a3a', particle: '#cfe8a0' },
@@ -407,7 +408,8 @@ export function createRenderer(canvas) {
     const bob = run ? (Math.floor(frame / 5) % 2) : 0;
     const air = !ghost && !p.onGround;
     const squash = !ghost && p.landT > 0 ? 1 : 0;
-    const col = ghost ? 'rgba(160,240,255,0.7)' : '#2f8f8a';
+    const cos = s.costume || COSTUMES[0];
+    const col = ghost ? 'rgba(160,240,255,0.7)' : cos.coat;
     // 足
     if (!ghost) {
       ctx.fillStyle = '#1d2230';
@@ -419,9 +421,9 @@ export function createRenderer(canvas) {
     ctx.fillStyle = col;
     const top = Y + 5 + bob + squash;
     ctx.beginPath(); ctx.moveTo(X + 2, top); ctx.lineTo(X + 8, top); ctx.lineTo(X + 10, Y + 12 + (air ? -1 : 0)); ctx.lineTo(X, Y + 12 + (air ? -1 : 0)); ctx.closePath(); ctx.fill();
-    if (!ghost) { ctx.fillStyle = '#257570'; ctx.fillRect(X + (f > 0 ? 1 : 7), top + 2, 2, 5); }
+    if (!ghost) { ctx.fillStyle = cos.shade; ctx.fillRect(X + (f > 0 ? 1 : 7), top + 2, 2, 5); }
     // 頭（ずきん）
-    ctx.fillStyle = ghost ? 'rgba(160,240,255,0.7)' : '#24324a';
+    ctx.fillStyle = ghost ? 'rgba(160,240,255,0.7)' : cos.hood;
     ctx.fillRect(X + 1, Y - 1 + bob + squash, 8, 7);
     ctx.fillRect(X + 2, Y - 2 + bob + squash, 6, 1);
     if (!ghost) {
@@ -431,7 +433,7 @@ export function createRenderer(canvas) {
       // 背中のランタン
       const lx = f > 0 ? X - 3 : X + 10;
       ctx.fillStyle = '#2a2a30'; ctx.fillRect(lx, top - 1, 4, 5);
-      ctx.fillStyle = '#ffd070'; ctx.fillRect(lx + 1, top, 2, 3);
+      ctx.fillStyle = cos.lamp; ctx.fillRect(lx + 1, top, 2, 3);
       // 刀
       if (p.atkT === 0 || p.atkT === undefined) { ctx.fillStyle = '#c8ccd8'; ctx.fillRect(f > 0 ? X + 8 : X, top + 3, 3, 1); }
       // 壁はりつき

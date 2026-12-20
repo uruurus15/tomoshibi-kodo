@@ -5,7 +5,7 @@ import { createRenderer } from './render.js';
 import { readInput, onKey, setupTouch } from './input.js';
 import * as audio from './audio.js';
 import { VERSION } from './version.js';
-import { REWARD_TEXT } from './levels.js';
+import { REWARD_TEXT, COSTUMES } from './levels.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -45,6 +45,7 @@ function fmtTime(t) { const m = Math.floor(t / 60), sec = Math.floor(t % 60), cs
 function startDemo() {
   demo = true;
   s = newGame(Math.min(save.unlocked, LEVELS.length) - 1, { god: true });
+  s.costume = curCostume();
   R.resetLevel(s);
 }
 
@@ -62,6 +63,7 @@ function startStage(i) {
   audio.unlock();
   demo = false; shownBoss = false;
   s = newGame(i, { maxHp: hardMode ? 3 : 5, hard: hardMode });
+  s.costume = curCostume();
   rec = [];
   s.ghost = hardMode ? null : loadGhost(LEVELS[i].id);
   R.resetLevel(s);
@@ -76,8 +78,26 @@ function banner(small, big) {
   b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
 }
 
+// 衣装
+const shardSum = () => Object.values(save.best).reduce((a, b) => a + (b.shards || 0), 0);
+const relicSum = () => Object.values(save.best).filter(b => b.relic).length;
+const costumeOpen = c => c.relics ? relicSum() >= c.relics : shardSum() >= c.need;
+function curCostume() { const c = COSTUMES.find(x => x.id === save.costume); return c && costumeOpen(c) ? c : COSTUMES[0]; }
+function buildCostumes() {
+  const box = $('costumes'); box.innerHTML = '';
+  const cur = curCostume();
+  for (const c of COSTUMES) {
+    const ok = costumeOpen(c);
+    const b = document.createElement('button'); b.className = 'cos' + (c === cur ? ' on' : '') + (ok ? '' : ' locked'); b.disabled = !ok;
+    b.innerHTML = `<i style="background:${c.coat};box-shadow:inset 0 -4px 0 ${c.shade}"><b style="background:${c.hood}"></b><u style="background:${c.lamp}"></u></i><span>${ok ? c.name : c.relics ? '古いランタン ' + c.relics + 'つ' : '欠片 ' + c.need}</span>`;
+    b.onclick = () => { audio.play('click'); save.costume = c.id; writeSave(); if (s) s.costume = c; buildCostumes(); };
+    box.appendChild(b);
+  }
+  $('cos-info').textContent = `集めた灯の欠片 ${shardSum()}・古いランタン ${relicSum()}`;
+}
 let hardMode = false;
 function buildSelect() {
+  buildCostumes();
   const box = $('stages'); box.innerHTML = '';
   const hb = $('b-hard');
   hb.style.display = save.cleared ? '' : 'none';

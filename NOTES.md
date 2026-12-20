@@ -12,3 +12,4 @@
 - 2026.12.20f: 影（いちばん速かった走り）。main.js で4フレームごとに [x,y,向き] を rec に積み、クリア時に記録より速ければ localStorage tomoshibi.ghost.<id> へ。startStage で s.ghost に読み、render が s.timeF/4 の位置に半透明の灯守を描く（30px 以上離れると「影」の字）。
 - 2026.12.20g: きびしい坑道（save.cleared で選択画面にボタン。体力3・体力2以上の敵×1.5・ボス×1.4・敵の回復ドロップ 40%→18%。記録は save.hardBest、影は残さない）。
 - 2026.12.20h: ステージ5「夜明けの帰り道」（theme dawn、dark 0.28。歩く筋は S3/S4 の形を借りた: A=S3.A, B=S4.B（S3.B だと C の高い壁を登れず reach NG）, C=S4.C, D=S3.D（H あり）, E=S4.E, F=S4.F, G=S3.G。敵と欠片は入れかえ。一方通行の足場の真下の欠片は届かない）。主「灯守の影」shade（hp34、横一文字の突進・火の扇・二段目は突進中に火を落とす＋火の雨）。全部抜けた人は unlocked を LEVELS.length に（main.js）。エンディング文と「古いランタン 5つ」。
+- 2026.12.20i: 衣装（COSTUMES in levels.js: 外套/藍染め8/桜色16/炉の赤24＝ベストの欠片の合計、金の灯守＝古いランタン5つ。save.costume、s.costume を render の drawPlayerBody が使う。選ぶのはステージ選択の下の列）。

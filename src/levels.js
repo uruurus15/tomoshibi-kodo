@@ -774,6 +774,15 @@ export const LEVELS = [
   },
 ];
 
+// 衣装: need = ベスト記録の灯の欠片の合計、relics = 古いランタンの数
+export const COSTUMES = [
+  { id: 'teal', name: '灯守の外套', need: 0, coat: '#2f8f8a', shade: '#257570', hood: '#24324a', lamp: '#ffd070' },
+  { id: 'indigo', name: '藍染め', need: 8, coat: '#3a4a9a', shade: '#2c3a7a', hood: '#1c2240', lamp: '#a8d8ff' },
+  { id: 'sakura', name: '桜色', need: 16, coat: '#d87a9a', shade: '#b86080', hood: '#5a2a3a', lamp: '#ffc0d0' },
+  { id: 'ember', name: '炉の赤', need: 24, coat: '#b8402a', shade: '#902e1e', hood: '#3a1a14', lamp: '#ff9040' },
+  { id: 'gold', name: '金の灯守', relics: 5, coat: '#d8a830', shade: '#b08420', hood: '#4a3410', lamp: '#fff0a0' },
+];
+
 export const REWARD_TEXT = {
   dash: { name: 'ダッシュ', how: 'C キーで素早く前へ突っ込む。空中でも1回使える' },
   djump: { name: '二段ジャンプ', how: '空中でもう一度ジャンプできる' },

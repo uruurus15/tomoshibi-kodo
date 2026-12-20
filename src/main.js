@@ -156,7 +156,9 @@ function banner(small, big) {
 // 衣装
 const shardSum = () => Object.values(save.best).reduce((a, b) => a + (b.shards || 0), 0);
 const relicSum = () => Object.values(save.best).filter(b => b.relic).length;
-const costumeOpen = c => c.relics ? relicSum() >= c.relics : shardSum() >= c.need;
+const SHARD_ALL = LEVELS.reduce((a, L) => a + L.rows.join('').split('*').length - 1, 0);
+const costumeOpen = c => c.cond === 'shards' ? shardSum() >= SHARD_ALL : c.cond === 'rush' ? (save.rushWins || 0) > 0 : c.cond === 'hard' ? Object.keys(save.hardBest || {}).length >= LEVELS.length : c.relics ? relicSum() >= c.relics : shardSum() >= c.need;
+const costumeLock = c => c.cond === 'shards' ? `欠片 ${SHARD_ALL} ぜんぶ` : c.cond === 'rush' ? 'ボスラッシュ踏破' : c.cond === 'hard' ? 'むずかしいで全面' : c.relics ? '古いランタン ' + c.relics + 'つ' : '欠片 ' + c.need;
 function curCostume() { const c = COSTUMES.find(x => x.id === save.costume); return c && costumeOpen(c) ? c : COSTUMES[0]; }
 function buildCostumes() {
   const box = $('costumes'); box.innerHTML = '';
@@ -164,7 +166,7 @@ function buildCostumes() {
   for (const c of COSTUMES) {
     const ok = costumeOpen(c);
     const b = document.createElement('button'); b.className = 'cos' + (c === cur ? ' on' : '') + (ok ? '' : ' locked'); b.disabled = !ok;
-    b.innerHTML = `<i style="background:${c.coat};box-shadow:inset 0 -4px 0 ${c.shade}"><b style="background:${c.hood}"></b><u style="background:${c.lamp}"></u></i><span>${ok ? c.name : c.relics ? '古いランタン ' + c.relics + 'つ' : '欠片 ' + c.need}</span>`;
+    b.innerHTML = `<i style="background:${c.coat};box-shadow:inset 0 -4px 0 ${c.shade}"><b style="background:${c.hood}"></b><u style="background:${c.lamp}"></u></i><span>${ok ? c.name : costumeLock(c)}</span>`;
     b.onclick = () => { audio.play('click'); save.costume = c.id; writeSave(); if (s) s.costume = c; buildCostumes(); };
     box.appendChild(b);
   }

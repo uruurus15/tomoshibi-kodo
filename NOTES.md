@@ -18,3 +18,4 @@
 - 2026.12.21c: 実績12個（src/ach.js、save.ach。踏破・ラッシュの後に checkAch、右上に #achpop。読み込み時に前の記録で取れる分は黙って記す）。タイトルに「実績」ボタン、scr-ach。
 - 2026.12.21d: 敵「天井ぐも」drop（hp2、岩の天井からぶら下がり、真下 26px 以内を通ると落ちて、着地後は這って追う）。ステージ2〜5（index 1〜4）に enemies.js の ceilingSpots で 3〜6 匹を自動配置（L.dspots にキャッシュ、ボスラッシュには出ない）。
 - 2026.12.21e: 動く足場 s.movers（M 横 ±44px / N 縦 ±36px、240フレーム周期の sin、幅40）。上からだけ乗れる（landMover: moveY のあと、oldB<=上端+1.5）。乗っている間は moverPos の差分で運ぶ（moveX で壁に当たる）。ステージ1F・3B・4F に1つずつ＋その上に欠片1つずつ。
+- 2026.12.21f: 衣装3つ（走ると光の粒が残る trail つき）: 水晶の衣(cond shards=欠片ぜんぶ、SHARD_ALL は LEVELS の rows の * を数える=31)、影の装束(cond rush=ボスラッシュ踏破)、夜明けの衣(cond hard=むずかしいで全面)。金の灯守にも trail。

@@ -792,7 +792,11 @@ export const COSTUMES = [
   { id: 'indigo', name: '藍染め', need: 8, coat: '#3a4a9a', shade: '#2c3a7a', hood: '#1c2240', lamp: '#a8d8ff' },
   { id: 'sakura', name: '桜色', need: 16, coat: '#d87a9a', shade: '#b86080', hood: '#5a2a3a', lamp: '#ffc0d0' },
   { id: 'ember', name: '炉の赤', need: 24, coat: '#b8402a', shade: '#902e1e', hood: '#3a1a14', lamp: '#ff9040' },
-  { id: 'gold', name: '金の灯守', relics: 5, coat: '#d8a830', shade: '#b08420', hood: '#4a3410', lamp: '#fff0a0' },
+  { id: 'gold', name: '金の灯守', relics: 5, coat: '#d8a830', shade: '#b08420', hood: '#4a3410', lamp: '#fff0a0', trail: '#ffe080' },
+  // 走ると光の粒が残る衣装（trail）。cond: shards=欠片ぜんぶ / rush=ボスラッシュ踏破 / hard=むずかしいで5面
+  { id: 'crystal', name: '水晶の衣', cond: 'shards', coat: '#7ac8d8', shade: '#5aa0b8', hood: '#203a50', lamp: '#e8fbff', trail: '#c8f4ff' },
+  { id: 'shade', name: '影の装束', cond: 'rush', coat: '#4a3a70', shade: '#342858', hood: '#140c24', lamp: '#c890ff', trail: '#b080ff' },
+  { id: 'dawn', name: '夜明けの衣', cond: 'hard', coat: '#ecd8a8', shade: '#c8b080', hood: '#7a3a2a', lamp: '#ffb060', trail: '#ffb070' },
 ];
 
 export const REWARD_TEXT = {

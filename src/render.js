@@ -392,6 +392,7 @@ export function createRenderer(canvas) {
 
   // ---------- プレイヤー ----------
   function drawPlayer(s) {
+    { const cos = s.costume, p = s.p; if (cos && cos.trail && !p.deadT && (Math.abs(p.vx) > 0.6 || p.dashT > 0 || !p.onGround) && frame % (p.dashT > 0 ? 1 : 3) === 0) P({ x: p.x + Math.random() * p.w, y: p.y + 4 + Math.random() * (p.h - 4), vx: -p.vx * 0.15, vy: -0.25 - Math.random() * 0.3, life: 22 + Math.random() * 10, color: cos.trail, size: Math.random() < 0.3 ? 2 : 1, add: true }); }
     const p = s.p;
     if (p.deadT > 0 && p.deadT < 70) return;
     if (p.hazT > 0 && p.hazT < 14) return;

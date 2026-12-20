@@ -6,6 +6,7 @@ import { readInput, onKey, setupTouch } from './input.js';
 import * as audio from './audio.js';
 import { VERSION } from './version.js';
 import { REWARD_TEXT, COSTUMES, RUSH } from './levels.js';
+import { ACH, checkAch } from './ach.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -31,7 +32,7 @@ function fit() {
 window.addEventListener('resize', fit); fit();
 
 // ---------- 画面の切り替え ----------
-const screens = ['title', 'select', 'howto', 'pause', 'result', 'ending'];
+const screens = ['title', 'select', 'howto', 'pause', 'result', 'ending', 'ach'];
 function show(name) {
   mode = name;
   for (const n of screens) $('scr-' + n).classList.toggle('on', n === name);
@@ -104,6 +105,7 @@ function showRushResult(won) {
   if (won) { save.rushWins = (save.rushWins || 0) + 1; if (!save.slow && (!save.rushBest || t < save.rushBest)) { save.rushBest = t; rec = true; } }
   else save.rushReach = Math.max(save.rushReach || 0, rush.k + 1);
   writeSave();
+  achieve({});
   $('res-body').innerHTML = `
     <div class="rtitle">${won ? 'ボスラッシュ 踏破' : 'ボスラッシュ ' + (rush.k + 1) + '体目で力尽きた'}</div>
     ${won ? '<div class="rank rS">★</div>' : ''}
@@ -116,6 +118,33 @@ function showRushResult(won) {
   $('res-next').style.display = 'none'; $('res-end').style.display = 'none';
   show('result');
   audio.play(won ? 'relic' : 'click');
+}
+
+// 実績
+let achQ = [], achBusy = false;
+function achieve(ctx) {
+  const got = checkAch(save, ctx);
+  if (!got.length) return;
+  writeSave();
+  achQ.push(...got); if (!achBusy) popAch();
+}
+function popAch() {
+  const a = achQ.shift(); if (!a) { achBusy = false; return; }
+  achBusy = true;
+  const el = $('achpop'); el.innerHTML = `<small>実績</small><b>${a.name}</b><i>${a.desc}</i>`;
+  el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  audio.play('relic');
+  setTimeout(popAch, 2600);
+}
+function buildAch() {
+  const box = $('ach-list'); box.innerHTML = '';
+  const have = save.ach || {};
+  for (const a of ACH) {
+    const d = document.createElement('div'); d.className = 'achrow' + (have[a.id] ? ' got' : '');
+    d.innerHTML = `<b>${have[a.id] ? '★' : '☆'} ${a.name}</b><span>${a.desc}</span>`;
+    box.appendChild(d);
+  }
+  $('ach-count').textContent = `${Object.keys(have).filter(k => ACH.some(a => a.id === k)).length} / ${ACH.length}`;
 }
 
 function banner(small, big) {
@@ -177,6 +206,7 @@ function showResult() {
   save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, s.stage + 2));
   if (s.stage === LEVELS.length - 1) save.cleared = true;
   writeSave();
+  achieve({ r });
   const rw = L.reward ? REWARD_TEXT[L.reward] : null;
   $('res-body').innerHTML = `
     <div class="rtitle">${s.hard ? 'きびしい坑道・' : ''}${L.name} 踏破</div>${save.slow ? '<div class="slownote">ゆっくりモード（記録と影は残りません）</div>' : ''}
@@ -200,6 +230,10 @@ function showResult() {
 
 // ---------- ボタン ----------
 $('b-start').onclick = () => { audio.unlock(); audio.play('ok'); buildSelect(); show('select'); };
+// 前からの記録で取れている実績は、黙って記しておく
+if (checkAch(save).length) writeSave();
+$('b-ach').onclick = () => { audio.unlock(); audio.play('click'); buildAch(); show('ach'); };
+$('b-ach-back').onclick = () => { audio.play('click'); show('title'); };
 $('b-howto').onclick = () => { audio.unlock(); audio.play('click'); show('howto'); };
 $('b-sound').onclick = () => { audio.unlock(); audio.setOn(!audio.isOn()); updSound(); audio.play('click'); };
 $('b-slow').onclick = () => { audio.play('click'); save.slow = !save.slow; writeSave(); buildSelect(); };

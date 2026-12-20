@@ -47,7 +47,7 @@ export function newGame(stage, opts = {}) {
     enemies: [], projs: [], picks: [], beacons: [], signs: [], warns: [], later: [], fx: [],
     hitstop: 0, shake: 0, arena: null, arenaT: 0, boss: null, bossDone: false, bossDeadT: 0,
     cleared: false, clearT: 0, deaths: 0, shards: 0, shardTotal: 0, relic: false, checkpoint: { x: L.start.x * T + 3, y: (L.start.y + 1) * T - 14 },
-    lit: 0, msg: null, darkBoost: 0, god: !!opts.god, lastShotVx: 0, hits: 0, chain: 0, chainT: 0, bestChain: 0,
+    lit: 0, msg: null, darkBoost: 0, god: !!opts.god, hard: !!opts.hard, lastShotVx: 0, hits: 0, chain: 0, chainT: 0, bestChain: 0,
   };
   let si = 0;
   for (const sp of L.spawns) {
@@ -71,7 +71,9 @@ function spawnEnemies(s, first) {
   for (const sp of s.spawnList) {
     const type = SPAWN_TYPE[sp.ch];
     if (type === 'jar' && broken.has(sp.x + ',' + sp.y)) continue;
-    s.enemies.push(makeEnemy(type, sp.x, sp.y));
+    const e = makeEnemy(type, sp.x, sp.y);
+    if (s.hard && e.hp > 1) e.hp = Math.ceil(e.hp * 1.5);
+    s.enemies.push(e);
   }
 }
 
@@ -451,7 +453,7 @@ function kill(s, e) {
   snd(s, e.type === 'jar' ? 'jar' : 'kill');
   if (e.type === 'jar') {
     s.brokenJars.add(e.sx + ',' + e.sy);
-    if (rnd(s) < 0.4) s.picks.push({ kind: 'heart', loose: true, x: cx(e) - 5, y: e.y, w: 10, h: 10, t: 0, vy: -2 });
+    if (rnd(s) < (s.hard ? 0.18 : 0.4)) s.picks.push({ kind: 'heart', loose: true, x: cx(e) - 5, y: e.y, w: 10, h: 10, t: 0, vy: -2 });
     else dropMotes(s, e, def.mote);
   } else dropMotes(s, e, def.mote + (s.chain >= 4 ? Math.min(3, Math.floor(s.chain / 4)) : 0));
 }
@@ -468,7 +470,7 @@ function checkArena(s) {
     // 門がプレイヤーに重なっていたら押し出す
     if (s.p.x < x0 + T) s.p.x = x0 + T + 1;
     const def = BOSS[s.def.boss];
-    const b = { type: s.def.boss, isBoss: true, name: def.name, hp: def.hp, maxHp: def.hp, w: def.w, h: def.h, x: (L.boss.x + 0.5) * T - def.w / 2, y: (L.boss.y + 1) * T - def.h, vx: 0, vy: 0, face: -1, t: 0, flash: 0, hitId: -1, dead: false, harm: false };
+    const b = { type: s.def.boss, isBoss: true, name: def.name, hp: Math.round(def.hp * (s.hard ? 1.4 : 1)), maxHp: Math.round(def.hp * (s.hard ? 1.4 : 1)), w: def.w, h: def.h, x: (L.boss.x + 0.5) * T - def.w / 2, y: (L.boss.y + 1) * T - def.h, vx: 0, vy: 0, face: -1, t: 0, flash: 0, hitId: -1, dead: false, harm: false };
     if (def.fly) b.y = (L.boss.y + 0.5) * T - def.h / 2;
     def.init(s, b);
     s.boss = b;

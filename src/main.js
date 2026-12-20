@@ -16,7 +16,7 @@ let s = null, mode = 'title', acc = 0, lastT = 0, demo = true;
 let save = loadSave();
 let shownBoss = false;
 
-function loadSave() { try { return Object.assign({ unlocked: 1, best: {} }, JSON.parse(localStorage.getItem('tomoshibi.save') || '{}')); } catch (e) { return { unlocked: 1, best: {} }; } }
+function loadSave() { try { return Object.assign({ unlocked: 1, best: {}, hardBest: {} }, JSON.parse(localStorage.getItem('tomoshibi.save') || '{}')); } catch (e) { return { unlocked: 1, best: {} }; } }
 function writeSave() { try { localStorage.setItem('tomoshibi.save', JSON.stringify(save)); } catch (e) { /* 無視 */ } }
 
 // ---------- 画面の大きさ ----------
@@ -59,12 +59,12 @@ function saveGhost(id, time) {
 function startStage(i) {
   audio.unlock();
   demo = false; shownBoss = false;
-  s = newGame(i, { maxHp: 5 });
+  s = newGame(i, { maxHp: hardMode ? 3 : 5, hard: hardMode });
   rec = [];
-  s.ghost = loadGhost(LEVELS[i].id);
+  s.ghost = hardMode ? null : loadGhost(LEVELS[i].id);
   R.resetLevel(s);
   show('play');
-  banner(`ステージ ${i + 1}`, LEVELS[i].name);
+  banner(hardMode ? `きびしい坑道 ${i + 1}` : `ステージ ${i + 1}`, LEVELS[i].name);
   acc = 0;
 }
 
@@ -74,10 +74,17 @@ function banner(small, big) {
   b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
 }
 
+let hardMode = false;
 function buildSelect() {
   const box = $('stages'); box.innerHTML = '';
+  const hb = $('b-hard');
+  hb.style.display = save.cleared ? '' : 'none';
+  hb.textContent = hardMode ? 'きびしい坑道：入る' : 'きびしい坑道：入らない';
+  hb.classList.toggle('on', hardMode);
+  $('scr-select').classList.toggle('hard', hardMode);
+  if (!save.cleared) hardMode = false;
   LEVELS.forEach((L, i) => {
-    const best = save.best[L.id];
+    const best = hardMode ? save.hardBest[L.id] : save.best[L.id];
     const locked = i + 1 > save.unlocked;
     const btn = document.createElement('button');
     btn.className = 'stage ' + L.theme + (locked ? ' locked' : '');
@@ -91,16 +98,17 @@ function buildSelect() {
 
 function showResult() {
   const r = result(s), L = s.def;
-  const ghostNew = saveGhost(L.id, r.time);
-  const prev = save.best[L.id];
+  const ghostNew = s.hard ? false : saveGhost(L.id, r.time);
+  const book = s.hard ? save.hardBest : save.best;
+  const prev = book[L.id];
   const better = !prev || 'SABC'.indexOf(r.rank) < 'SABC'.indexOf(prev.rank) || ('SABC'.indexOf(r.rank) === 'SABC'.indexOf(prev.rank) && r.time < prev.time);
-  if (better) save.best[L.id] = r;
+  if (better) book[L.id] = r;
   save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, s.stage + 2));
   if (s.stage === LEVELS.length - 1) save.cleared = true;
   writeSave();
   const rw = L.reward ? REWARD_TEXT[L.reward] : null;
   $('res-body').innerHTML = `
-    <div class="rtitle">${L.name} 踏破</div>
+    <div class="rtitle">${s.hard ? 'きびしい坑道・' : ''}${L.name} 踏破</div>
     <div class="rank r${r.rank}">${r.rank}</div>
     <table>
       <tr><th>時間</th><td>${fmtTime(r.time)} <small>(目安 ${fmtTime(L.par)})</small></td></tr>
@@ -123,6 +131,7 @@ function showResult() {
 $('b-start').onclick = () => { audio.unlock(); audio.play('ok'); buildSelect(); show('select'); };
 $('b-howto').onclick = () => { audio.unlock(); audio.play('click'); show('howto'); };
 $('b-sound').onclick = () => { audio.unlock(); audio.setOn(!audio.isOn()); updSound(); audio.play('click'); };
+$('b-hard').onclick = () => { audio.play('click'); hardMode = !hardMode; buildSelect(); };
 $('b-sel-back').onclick = () => { audio.play('click'); show('title'); };
 $('b-how-back').onclick = () => { audio.play('click'); show('title'); };
 $('b-resume').onclick = () => { audio.play('click'); show('play'); };

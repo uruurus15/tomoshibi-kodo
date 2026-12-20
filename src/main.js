@@ -101,7 +101,7 @@ function showRushResult(won) {
   rush.done = true;
   const t = rush.time / 60;
   let rec = false;
-  if (won) { save.rushWins = (save.rushWins || 0) + 1; if (!save.rushBest || t < save.rushBest) { save.rushBest = t; rec = true; } }
+  if (won) { save.rushWins = (save.rushWins || 0) + 1; if (!save.slow && (!save.rushBest || t < save.rushBest)) { save.rushBest = t; rec = true; } }
   else save.rushReach = Math.max(save.rushReach || 0, rush.k + 1);
   writeSave();
   $('res-body').innerHTML = `
@@ -147,6 +147,7 @@ function buildSelect() {
   const box = $('stages'); box.innerHTML = '';
   const hb = $('b-hard');
   hb.style.display = save.cleared ? '' : 'none';
+  $('b-slow').textContent = save.slow ? 'ゆっくり：入' : 'ゆっくり：切'; $('b-slow').classList.toggle('on', !!save.slow);
   $('b-rush').style.display = save.cleared ? '' : 'none';
   $('b-rush').textContent = 'ボスラッシュ' + (save.rushBest ? '（最速 ' + fmtTime(save.rushBest) + '）' : '');
   hb.textContent = hardMode ? 'きびしい坑道：入る' : 'きびしい坑道：入らない';
@@ -168,17 +169,17 @@ function buildSelect() {
 
 function showResult() {
   const r = result(s), L = s.def;
-  const ghostNew = s.hard ? false : saveGhost(L.id, r.time);
+  const ghostNew = s.hard || save.slow ? false : saveGhost(L.id, r.time);
   const book = s.hard ? save.hardBest : save.best;
   const prev = book[L.id];
-  const better = !prev || 'SABC'.indexOf(r.rank) < 'SABC'.indexOf(prev.rank) || ('SABC'.indexOf(r.rank) === 'SABC'.indexOf(prev.rank) && r.time < prev.time);
+  const better = !save.slow && (!prev || 'SABC'.indexOf(r.rank) < 'SABC'.indexOf(prev.rank) || ('SABC'.indexOf(r.rank) === 'SABC'.indexOf(prev.rank) && r.time < prev.time));
   if (better) book[L.id] = r;
   save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, s.stage + 2));
   if (s.stage === LEVELS.length - 1) save.cleared = true;
   writeSave();
   const rw = L.reward ? REWARD_TEXT[L.reward] : null;
   $('res-body').innerHTML = `
-    <div class="rtitle">${s.hard ? 'きびしい坑道・' : ''}${L.name} 踏破</div>
+    <div class="rtitle">${s.hard ? 'きびしい坑道・' : ''}${L.name} 踏破</div>${save.slow ? '<div class="slownote">ゆっくりモード（記録と影は残りません）</div>' : ''}
     <div class="rank r${r.rank}">${r.rank}</div>
     <table>
       <tr><th>時間</th><td>${fmtTime(r.time)} <small>(目安 ${fmtTime(L.par)})</small></td></tr>
@@ -201,6 +202,7 @@ function showResult() {
 $('b-start').onclick = () => { audio.unlock(); audio.play('ok'); buildSelect(); show('select'); };
 $('b-howto').onclick = () => { audio.unlock(); audio.play('click'); show('howto'); };
 $('b-sound').onclick = () => { audio.unlock(); audio.setOn(!audio.isOn()); updSound(); audio.play('click'); };
+$('b-slow').onclick = () => { audio.play('click'); save.slow = !save.slow; writeSave(); buildSelect(); };
 $('b-hard').onclick = () => { audio.play('click'); hardMode = !hardMode; buildSelect(); };
 $('b-sel-back').onclick = () => { audio.play('click'); show('title'); };
 $('b-how-back').onclick = () => { audio.play('click'); show('title'); };
@@ -238,11 +240,11 @@ onKey((code) => {
 });
 
 // ---------- ループ ----------
-const DT = 1000 / 60;
+const DT = 1000 / 60, SLOW_K = 0.7; // ゆっくりモードは 7割の速さ
 function frame(t) {
   requestAnimationFrame(frame);
   if (!lastT) lastT = t;
-  acc += Math.min(100, t - lastT); lastT = t;
+  acc += Math.min(100, t - lastT) * (save.slow && !demo ? SLOW_K : 1); lastT = t;
   let n = 0;
   while (acc >= DT && n < 5) {
     acc -= DT; n++;

@@ -89,3 +89,6 @@ button { font: inherit; }
 .cos i { position: relative; display: inline-block; width: 12px; height: 14px; border-radius: 3px 3px 1px 1px; }
 .cos i b { position: absolute; left: 2px; top: -3px; width: 8px; height: 6px; border-radius: 2px; }
 .cos i u { position: absolute; right: -5px; top: 4px; width: 3px; height: 4px; }
+
+.slownote { font-size: 0.8em; opacity: 0.8; margin-bottom: 0.3em; }
+#b-slow.on { background: rgba(30,70,110,0.95); border-color: #80c0ff; box-shadow: 0 0 12px rgba(120,190,255,0.45); }

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ともしび坑道</title>
 <meta name="description" content="灯の消えた坑道を降りていく、横スクロールの2Dアクション。ブラウザで遊べます。">
-<link rel="stylesheet" href="style.css?v=2026.12.21a">
-<script type="importmap">{"imports":{"./src/audio.js":"./src/audio.js?v=2026.12.21a","./src/bosses.js":"./src/bosses.js?v=2026.12.21a","./src/core.js":"./src/core.js?v=2026.12.21a","./src/enemies.js":"./src/enemies.js?v=2026.12.21a","./src/input.js":"./src/input.js?v=2026.12.21a","./src/levels.js":"./src/levels.js?v=2026.12.21a","./src/main.js":"./src/main.js?v=2026.12.21a","./src/render.js":"./src/render.js?v=2026.12.21a","./src/sim.js":"./src/sim.js?v=2026.12.21a","./src/version.js":"./src/version.js?v=2026.12.21a"}}</script>
+<link rel="stylesheet" href="style.css?v=2026.12.21b">
+<script type="importmap">{"imports":{"./src/audio.js":"./src/audio.js?v=2026.12.21b","./src/bosses.js":"./src/bosses.js?v=2026.12.21b","./src/core.js":"./src/core.js?v=2026.12.21b","./src/enemies.js":"./src/enemies.js?v=2026.12.21b","./src/input.js":"./src/input.js?v=2026.12.21b","./src/levels.js":"./src/levels.js?v=2026.12.21b","./src/main.js":"./src/main.js?v=2026.12.21b","./src/render.js":"./src/render.js?v=2026.12.21b","./src/sim.js":"./src/sim.js?v=2026.12.21b","./src/version.js":"./src/version.js?v=2026.12.21b"}}</script>
 </head>
 <body>
 <div id="wrap">
@@ -35,7 +35,7 @@
     <h2>ステージをえらぶ</h2>
     <div id="stages"></div>
     <div class="cosrow"><small id="cos-info"></small><div id="costumes"></div></div>
-    <div class="menu row"><button id="b-rush" style="display:none">ボスラッシュ</button><button id="b-hard" style="display:none">きびしい坑道：入らない</button><button id="b-sel-back" data-back>もどる</button></div>
+    <div class="menu row"><button id="b-slow" title="ゲームの速さを 7割にします（記録は残りません）">ゆっくり：切</button><button id="b-rush" style="display:none">ボスラッシュ</button><button id="b-hard" style="display:none">きびしい坑道：入らない</button><button id="b-sel-back" data-back>もどる</button></div>
   </div>
 
   <div id="scr-howto" class="scr">
@@ -50,7 +50,7 @@
       <tr><th>ポーズ</th><td>Esc ／ Enter</td></tr>
       <tr><th>ゲームパッド</th><td>A ジャンプ・X 攻撃・B/RB ダッシュ・Y 灯弾</td></tr>
     </table>
-    <p class="tips">灯台に触れると、倒れたときにそこから再開できます。体力も回復します。<br>トゲや毒水に落ちると、体力が1減って近くの足場に戻ります。<br>各ステージには隠された「古いランタン」がひとつ。見つけると最大体力が増えます。<br>傷を受けずに続けて攻撃を当てると「連撃」。3 連撃からゲージが多くたまり、倒した敵が灯の粒を多く落とします。<br>ステージをいちばん速く抜けた走りは「影」として残り、次からいっしょに走ります。<br>すべてのステージを抜けると「きびしい坑道」に入れます。体力3・妖が固く・回復が出にくい。記録は別に残ります。<br>すべて踏破すると「ボスラッシュ」が開きます。5体の主と続けて戦い、体力は持ち越し（はじめ6、次の主の前に2回復、倒れたら終わり）。<br>集めた灯の欠片（各ステージのいちばんの記録の合計）で、ステージ選びの画面から灯守の衣装を着がえられます。</p>
+    <p class="tips">灯台に触れると、倒れたときにそこから再開できます。体力も回復します。<br>トゲや毒水に落ちると、体力が1減って近くの足場に戻ります。<br>各ステージには隠された「古いランタン」がひとつ。見つけると最大体力が増えます。<br>傷を受けずに続けて攻撃を当てると「連撃」。3 連撃からゲージが多くたまり、倒した敵が灯の粒を多く落とします。<br>ステージをいちばん速く抜けた走りは「影」として残り、次からいっしょに走ります。<br>すべてのステージを抜けると「きびしい坑道」に入れます。体力3・妖が固く・回復が出にくい。記録は別に残ります。<br>むずかしいときは、ステージ選びの「ゆっくり」でゲームの速さを 7割にできます（記録と影は残りません）。<br>すべて踏破すると「ボスラッシュ」が開きます。5体の主と続けて戦い、体力は持ち越し（はじめ6、次の主の前に2回復、倒れたら終わり）。<br>集めた灯の欠片（各ステージのいちばんの記録の合計）で、ステージ選びの画面から灯守の衣装を着がえられます。</p>
     <div class="menu row"><button id="b-how-back" data-back>もどる</button></div>
   </div>
 
@@ -91,6 +91,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="./src/main.js?v=2026.12.21a"></script>
+<script type="module" src="./src/main.js?v=2026.12.21b"></script>
 </body>
 </html>

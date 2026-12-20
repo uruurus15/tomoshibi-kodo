@@ -14,3 +14,4 @@
 - 2026.12.20h: ステージ5「夜明けの帰り道」（theme dawn、dark 0.28。歩く筋は S3/S4 の形を借りた: A=S3.A, B=S4.B（S3.B だと C の高い壁を登れず reach NG）, C=S4.C, D=S3.D（H あり）, E=S4.E, F=S4.F, G=S3.G。敵と欠片は入れかえ。一方通行の足場の真下の欠片は届かない）。主「灯守の影」shade（hp34、横一文字の突進・火の扇・二段目は突進中に火を落とす＋火の雨）。全部抜けた人は unlocked を LEVELS.length に（main.js）。エンディング文と「古いランタン 5つ」。
 - 2026.12.20i: 衣装（COSTUMES in levels.js: 外套/藍染め8/桜色16/炉の赤24＝ベストの欠片の合計、金の灯守＝古いランタン5つ。save.costume、s.costume を render の drawPlayerBody が使う。選ぶのはステージ選択の下の列）。
 - 2026.12.21a: ボスラッシュ（全クリア後、ステージ選択の b-rush。RUSH in levels.js = 控えの間(12幅、lead())+各 ARENA、段のある床の門の下は # にする。stage 100+k、DEF(i)。倒れると s.rushFail（復活なし）。体力6、次の主の前に+2。save.rushBest/rushWins/rushReach。テスト 5. で各主をボットが倒せるか）。
+- 2026.12.21b: ゆっくりモード（ステージ選びの b-slow、save.slow。main の acc に SLOW_K=0.7 をかける＝実時間だけ遅い。ベスト・影・ボスラッシュ最速は記録しない）。

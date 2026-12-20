@@ -440,6 +440,12 @@ function combat(s) {
       }
       for (const o of s.projs) if (o.hittable && !o.dead && overlap(q, o)) { o.dead = true; q.dead = true; fx(s, 'pop', { x: o.x + o.w / 2, y: o.y + o.h / 2, kind: o.kind }); }
     } else {
+      if (hb && q.hittable && overlap(hb, q) && p.atkDir === 's') { // 灯返し: 横に斬ると弾が灯をまとって跳ね返る
+        const sp = Math.max(2.6, Math.hypot(q.vx, q.vy)) * 1.35;
+        q.from = 'player'; q.vx = p.face * sp; q.vy = Math.max(-1, Math.min(1, q.vy * 0.2)); q.grav = 0; q.home = 0; q.life = 90; q.dmg = 2; q.solid = true; q.hittable = false; q.refl = true; q.t = 0;
+        s.reflects = (s.reflects || 0) + 1; s.hitstop = Math.max(s.hitstop, 4);
+        snd(s, 'clang'); fx(s, 'reflect', { x: q.x + q.w / 2, y: q.y + q.h / 2 }); continue;
+      }
       if (hb && q.hittable && overlap(hb, q)) { q.dead = true; fx(s, 'pop', { x: q.x + q.w / 2, y: q.y + q.h / 2, kind: q.kind }); snd(s, 'hit'); if (p.atkDir === 'd') pogo(s); continue; }
       if (q.t > 2 && overlap({ x: p.x + 2, y: p.y + 2, w: p.w - 4, h: p.h - 3 }, q)) {
         hurt(s, q.dmg, q.x + q.w / 2);

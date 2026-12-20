@@ -71,7 +71,7 @@ export const ENEMY = {
         if (e.t <= 0) {
           e.t = 115;
           const dx = dxP(s, e);
-          shoot(s, { x: cx(e), y: e.y + 2, vx: clamp(dx / 52, -3.2, 3.2), vy: -4.2, grav: 0.16, kind: 'spit', life: 220 });
+          shoot(s, { x: cx(e), y: e.y + 2, vx: clamp(dx / 52, -3.2, 3.2), vy: -4.2, grav: 0.16, kind: 'spit', life: 220, hittable: true });
           snd(s, 'spit');
         }
       } else e.t = Math.max(e.t, 30);
@@ -175,7 +175,7 @@ export const ENEMY = {
         if (e.cd > 0) e.cd--;
         else if (distP(s, e) < 76) { e.state = 1; e.t = 42; fx(s, 'charge', { x: cx(e), y: e.y }); }
       } else if (--e.t <= 0) {
-        for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; shoot(s, { x: cx(e), y: cy(e) - 1, vx: Math.cos(a) * 1.35, vy: Math.sin(a) * 1.35, kind: 'spore', life: 95, w: 6, h: 6 }); }
+        for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; shoot(s, { x: cx(e), y: cy(e) - 1, vx: Math.cos(a) * 1.35, vy: Math.sin(a) * 1.35, kind: 'spore', hittable: true, life: 95, w: 6, h: 6 }); }
         snd(s, 'spit'); fx(s, 'puff', { x: cx(e), y: cy(e) });
         e.state = 0; e.cd = 140;
       }

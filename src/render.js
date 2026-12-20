@@ -168,6 +168,7 @@ export function createRenderer(canvas) {
       case 'rubble': for (let i = 0; i < 8; i++) P({ x: e.x + (Math.random() - 0.5) * 20, y: e.y - 2, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2.5, g: 0.2, life: 30, color: theme.rock2, size: 3 }); break;
       case 'crumbleBreak': case 'breakWall': for (let i = 0; i < 10; i++) P({ x: e.x + (Math.random() - 0.5) * 12, y: e.y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * 2.5, vy: -Math.random() * 2, g: 0.2, life: 34, color: i % 2 ? theme.rock : theme.spot, size: 3 }); break;
       case 'pop': burst(e.x, e.y, 6, e.kind === 'fire' ? '#ff9a40' : e.kind === 'orb' ? '#b08aff' : e.kind === 'shard' || e.kind === 'icicle' ? '#bff2ff' : '#ccc', 1.6, 14, 0.06, 2); break;
+      case 'reflect': burst(e.x, e.y, 14, '#ffe7a0', 2.6, 16, 0, 2, true); burst(e.x, e.y, 6, '#ffffff', 1.4, 10, 0, 2, true); break;
       case 'lightPop': burst(e.x, e.y, 10, '#ffe7a0', 2, 18, 0, 2, true); break;
       case 'charge': for (let i = 0; i < (e.big ? 14 : 6); i++) { const a = Math.random() * Math.PI * 2, r = e.big ? 30 : 16; P({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: -Math.cos(a) * r / 16, vy: -Math.sin(a) * r / 16, life: 16, color: '#fff3c0', size: 1, add: true }); } break;
       case 'puff': burst(e.x, e.y, 14, 'rgba(220,190,255,0.9)', 1.6, 26, 0.0, 2, true); P({ x: e.x, y: e.y, life: 16, ring: true, size: 4, color: 'rgba(220,190,255,0.9)', add: true }); break;
@@ -695,6 +696,12 @@ export function createRenderer(canvas) {
   // ---------- 弾 ----------
   function drawProj(q) {
     const X = Math.round(q.x), Y = Math.round(q.y), w = q.w, h = q.h;
+    if (q.refl) { // 跳ね返した弾: 金の光と尾
+      ctx.fillStyle = 'rgba(255,220,120,0.35)'; ctx.beginPath(); ctx.arc(X + w / 2, Y + h / 2, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,230,150,0.5)'; ctx.fillRect(Math.round(X + w / 2 - Math.sign(q.vx) * 10), Y + h / 2 - 1, 8, 2);
+      ctx.fillStyle = '#fff2c0'; ctx.beginPath(); ctx.arc(X + w / 2, Y + h / 2, 3, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
     switch (q.kind) {
       case 'spore': { const k = 0.6 + 0.4 * Math.sin(frame * 0.4 + X); ctx.fillStyle = `rgba(220,190,255,${k})`; ctx.beginPath(); ctx.arc(X + w / 2, Y + h / 2, 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(X + w / 2 - 1, Y + h / 2 - 1, 1, 1); break; }
       case 'spit': ctx.fillStyle = '#c070a0'; ctx.beginPath(); ctx.arc(X + w / 2, Y + h / 2, 4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#f0b0d0'; ctx.fillRect(X + 2, Y + 2, 2, 2); break;

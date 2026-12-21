@@ -1,5 +1,5 @@
 // sim.js — ゲームの進行（60Hz 固定・DOM 非依存）
-import { T, VW, K, PHYS, TL, CH, tileAt, isSolid, overlap, moveX, moveY, touchesHazard, boxSolid, rnd, fx, snd, cx, cy, approach, clamp, shoot, groundBelow } from './core.js';
+import { T, VW, K, PHYS, TL, CH, tileAt, isSolid, overlap, moveX, moveY, touchesHazard, boxSolid, rnd, fx, snd, cx, cy, approach, clamp, shoot, groundBelow, BLINK_P } from './core.js';
 import { LEVELS, RUSH } from './levels.js';
 const DEF = i => (i >= 100 ? RUSH[i - 100] : LEVELS[i]);
 import { ENEMY, SPAWN_TYPE, makeEnemy, ceilingSpots, pendulumSpots } from './enemies.js';
@@ -71,6 +71,16 @@ export function newGame(stage, opts = {}) {
     if (!L.pspots) L.pspots = pendulumSpots(def.rows, L.start, L.gateX, stage === 2 ? 2 : 3, L.dspots || []);
     for (const q of L.pspots) { const len = (q.floor - 1.1) * T; s.pends.push({ ax: q.x * T + 8, ay: q.y * T, len, amp: Math.min(PEND_A, Math.asin(Math.min(1, 60 / len))), per: Math.round(PEND_F * Math.sqrt(len / 80)), ph: (q.x * 37) % PEND_F, ang: 0, bx: 0, by: 0, r: 7 }); }
     updatePends(s);
+  }
+  // 水晶の鉱脈: 足場の列ごとに、ひとつおきに明滅する水晶の足場にする（位相は列の並びで決める。rnd は使わない）
+  if (stage === 1) {
+    s.blink = new Int16Array(s.w * s.h).fill(-1); let run = 0;
+    for (let ty = 0; ty < s.h; ty++) for (let tx = 0; tx < s.w; tx++) {
+      if (s.tiles[ty * s.w + tx] !== TL.ONEWAY || (tx > 0 && s.tiles[ty * s.w + tx - 1] === TL.ONEWAY)) continue;
+      const ph = run++ % 2 ? BLINK_P / 2 : 0;
+      for (let x = tx; x < s.w && s.tiles[ty * s.w + x] === TL.ONEWAY; x++) s.blink[ty * s.w + x] = ph;
+    }
+    s.blinkRuns = run;
   }
   spawnEnemies(s, true);
   return s;

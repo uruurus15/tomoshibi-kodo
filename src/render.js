@@ -1,5 +1,5 @@
 // render.js — canvas への描画（ドット絵ふう・手続き描画）
-import { T, VW, VH, TL, tileAt, cx, cy, clamp } from './core.js';
+import { T, VW, VH, TL, tileAt, cx, cy, clamp, BLINK_P, BLINK_ON, BLINK_WARN } from './core.js';
 import { attackBox, CHG_FULL, SPIN_T } from './sim.js';
 import { COSTUMES } from './levels.js';
 
@@ -106,6 +106,7 @@ export function createRenderer(canvas) {
           }
         }
       } else if (t === TL.ONEWAY) {
+        if (s.blink && s.blink[ty * s.w + tx] >= 0) continue;
         g.fillStyle = th.plank; g.fillRect(X, Y, T, 4);
         g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(X, Y, T, 1);
         g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(X, Y + 4, T, 1);
@@ -314,6 +315,20 @@ export function createRenderer(canvas) {
       ctx.fillStyle = '#55515c'; ctx.beginPath(); ctx.arc(X, Y, 7, 0, 6.28); ctx.fill();
       ctx.fillStyle = '#7a7682'; ctx.beginPath(); ctx.arc(X - 1.5, Y - 1.5, 4.5, 0, 6.28); ctx.fill();
       ctx.fillStyle = '#c8c4d0'; ctx.fillRect(Math.round(X) - 3, Math.round(Y) - 4, 2, 2);
+    }
+    // 明滅する水晶の足場（乗れるあいだは光り、消える前はまたたき、消えているあいだは淡い輪郭だけ）
+    if (s.blink) for (let ty = Math.max(0, Math.floor(cam.y / T)); ty <= Math.min(s.h - 1, Math.floor((cam.y + VH) / T)); ty++) for (let tx = Math.max(0, Math.floor(cam.x / T)); tx <= Math.min(s.w - 1, Math.floor((cam.x + VW) / T)); tx++) {
+      const i = ty * s.w + tx; if (s.blink[i] < 0) continue;
+      const ph = (s.f + s.blink[i]) % BLINK_P, X = tx * T, Y = ty * T;
+      if (ph >= BLINK_ON) { const k = (ph - BLINK_ON) / (BLINK_P - BLINK_ON); ctx.fillStyle = 'rgba(160,230,255,' + (0.1 + k * 0.18).toFixed(3) + ')'; ctx.fillRect(X + 1, Y, T - 2, 1); ctx.fillRect(X + 1, Y + 4, T - 2, 1); continue; }
+      const warn = ph >= BLINK_WARN && ((ph >> 2) & 1), a = warn ? 0.45 : 1;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#4aa8c8'; ctx.fillRect(X, Y, T, 5);
+      ctx.fillStyle = '#a8ecff'; ctx.fillRect(X, Y, T, 2);
+      ctx.fillStyle = '#e8fbff'; ctx.fillRect(X + ((tx * 5) % 10) + 2, Y + 1, 3, 1);
+      ctx.fillStyle = '#2a6a88'; ctx.fillRect(X, Y + 5, T, 1);
+      ctx.globalAlpha = 1;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(120,210,255,' + (warn ? 0.05 : 0.12) + ')'; ctx.fillRect(X - 1, Y - 3, T + 2, 10); ctx.restore();
     }
     // 動く足場
     for (const m of s.movers) {

@@ -24,6 +24,16 @@ export function tileAt(s, tx, ty) {
   return s.tiles[ty * s.w + tx];
 }
 
+// 明滅する水晶の足場: s.blink[i] = 位相（-1 はふつうの足場）。BLINK_P フレームのうち BLINK_ON までが乗れる
+export const BLINK_P = 200, BLINK_ON = 160, BLINK_WARN = 120;
+export function blinkPhase(s, i) { return s.blink && s.blink[i] >= 0 ? (s.f + s.blink[i]) % BLINK_P : -1; }
+export function oneway(s, tx, ty) {
+  if (tileAt(s, tx, ty) !== TL.ONEWAY) return false;
+  if (!s.blink || tx < 0 || tx >= s.w || ty < 0 || ty >= s.h) return true;
+  const ph = blinkPhase(s, ty * s.w + tx);
+  return ph < 0 || ph < BLINK_ON;
+}
+
 // 横・上方向にふさがるか
 export function isSolid(s, tx, ty) {
   const c = tileAt(s, tx, ty);
@@ -79,7 +89,7 @@ export function moveY(s, e, dropping) {
       for (let tx = x0; tx <= x1; tx++) {
         const c = tileAt(s, tx, ty);
         if (isSolid(s, tx, ty)) { landed = true; if (!code || c === TL.SPRING) code = c; }
-        else if (c === TL.ONEWAY && !dropping && oldB <= top + 0.5) { landed = true; if (!code) code = c; }
+        else if (c === TL.ONEWAY && oneway(s, tx, ty) && !dropping && oldB <= top + 0.5) { landed = true; if (!code) code = c; }
       }
       if (landed) {
         ny = top - e.h; e.vy = 0; e.onGround = true; e.groundCode = code; e.groundRow = ty;
@@ -99,7 +109,7 @@ export function onGroundCheck(s, e) {
   const ty = Math.floor((e.y + e.h + 0.5) / T);
   for (let tx = x0; tx <= x1; tx++) {
     if (isSolid(s, tx, ty)) return true;
-    if (tileAt(s, tx, ty) === TL.ONEWAY && Math.abs(e.y + e.h - ty * T) < 0.6) return true;
+    if (oneway(s, tx, ty) && Math.abs(e.y + e.h - ty * T) < 0.6) return true;
   }
   return false;
 }
@@ -109,7 +119,7 @@ export function floorAhead(s, e, dir) {
   const fx = dir > 0 ? e.x + e.w + 1 : e.x - 1;
   const tx = Math.floor(fx / T), ty = Math.floor((e.y + e.h + 1) / T);
   const c = tileAt(s, tx, ty);
-  return isSolid(s, tx, ty) || c === TL.ONEWAY;
+  return isSolid(s, tx, ty) || (c === TL.ONEWAY && oneway(s, tx, ty));
 }
 export function wallAhead(s, e, dir) {
   const fx = dir > 0 ? e.x + e.w + 1 : e.x - 1;
@@ -163,7 +173,7 @@ export function shoot(s, o) {
 export function groundBelow(s, x, y) {
   const tx = Math.floor(x / T);
   for (let ty = Math.max(0, Math.floor(y / T)); ty < s.h; ty++) {
-    if (isSolid(s, tx, ty) || tileAt(s, tx, ty) === TL.ONEWAY) return ty * T;
+    if (isSolid(s, tx, ty) || oneway(s, tx, ty)) return ty * T;
   }
   return s.h * T;
 }

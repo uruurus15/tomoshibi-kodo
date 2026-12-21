@@ -32,7 +32,7 @@ function newPlayer(pt, maxHp) {
   return {
     x: pt.x * T + 3, y: (pt.y + 1) * T - 14, w: 10, h: 14, vx: 0, vy: 0, face: 1,
     onGround: false, coyote: 0, jbuf: 0, airJ: 0, jumpHeld: false, dropT: 0,
-    dashT: 0, dashOk: true, dashCd: 0, atkT: 0, atkCd: 0, atkDir: 's', atkId: 0,
+    dashT: 0, dashOk: true, dashCd: 0, atkT: 0, atkCd: 0, atkDir: 's', atkId: 0, chg: 0,
     inv: 0, hurtT: 0, deadT: 0, hazT: 0, hp: maxHp, maxHp, meter: 0, fireCd: 0,
     wall: 0, wallLock: 0, lastSafe: { x: pt.x * T + 3, y: (pt.y + 1) * T - 14 }, runT: 0, landT: 0,
   };
@@ -148,6 +148,18 @@ function updatePlayer(s) {
     fx(s, 'slash', { dir: p.atkDir });
   }
   if (p.atkT > 0) p.atkT--;
+  // 溜め斬り: 攻撃を押し続けて（ふつうの斬りのあと CHG_FULL フレーム）離すと、まわりを一周する斬り（3の傷）
+  if ((I & K.A) && p.atkT === 0 && p.dashT === 0 && p.hurtT === 0) {
+    if (p.chg < CHG_FULL) { p.chg++; if (p.chg === CHG_FULL) { snd(s, 'chgFull'); fx(s, 'chgFull'); } }
+  } else if (!(I & K.A)) {
+    if (p.chg >= CHG_FULL && p.hurtT === 0) {
+      p.atkT = SPIN_T; p.atkCd = SPIN_T + 4; p.atkId++; p.atkDir = 'spin'; p.dashT = 0;
+      if (!p.onGround && p.vy > -1) p.vy = -1.6; // 空中ではふわっと
+      s.spins = (s.spins || 0) + 1;
+      snd(s, 'spin'); fx(s, 'spin', { x: cx(p), y: cy(p) }); s.hitstop = Math.max(s.hitstop, 2);
+    }
+    p.chg = 0;
+  }
   // 灯弾
   if ((P & K.F) && p.fireCd === 0 && p.meter >= 33 && p.hurtT === 0) {
     p.meter -= 33; p.fireCd = 20;
@@ -267,7 +279,7 @@ export function hurt(s, dmg, srcX, haz) {
   s.hitstop = 7; s.shake = 12; snd(s, 'hurt'); fx(s, 'hurt', { x: cx(p), y: cy(p) });
   if (s.chain >= 3) fx(s, 'chainEnd', { n: s.chain, broken: true });
   s.chain = 0; s.chainT = 0;
-  p.dashT = 0; p.atkT = 0;
+  p.dashT = 0; p.atkT = 0; p.chg = 0;
   if (p.hp <= 0) { p.hp = 0; p.deadT = 90; s.deaths++; snd(s, 'die'); fx(s, 'die', { x: cx(p), y: cy(p) }); return; }
   if (haz) { p.hazT = 26; p.vx = p.vy = 0; }
   else { p.inv = 75; p.hurtT = 16; p.vx = (cx(p) < srcX ? -1 : 1) * 2.8; p.vy = -3; }
@@ -387,7 +399,9 @@ function dropMotes(s, e, n) {
 }
 
 // ---------------- 戦い ----------------
+export const CHG_FULL = 40, SPIN_T = 18;
 export function attackBox(p) {
+  if (p.atkDir === 'spin') return p.atkT >= 3 && p.atkT <= 15 ? { x: p.x - 26, y: p.y - 16, w: p.w + 52, h: p.h + 24 } : null;
   if (p.atkT < 4 || p.atkT > 12) return null;
   if (p.atkDir === 'u') return { x: p.x - 6, y: p.y - 20, w: p.w + 12, h: 22 };
   if (p.atkDir === 'd') return { x: p.x - 6, y: p.y + p.h - 4, w: p.w + 12, h: 22 };
@@ -422,7 +436,7 @@ function combat(s) {
     const def = e.isBoss ? BOSS[e.type] : ENEMY[e.type];
     if (hb && e.hitId !== p.atkId && !def.noHit && e.hittable !== false && overlap(hb, e)) {
       e.hitId = p.atkId;
-      hitEnemy(s, e, 1, p.atkDir, 'slash');
+      hitEnemy(s, e, p.atkDir === 'spin' ? 3 : 1, p.atkDir, 'slash');
     }
     const harm = e.harm !== undefined ? e.harm : !def.harmless;
     if (harm && overlap({ x: p.x + 1, y: p.y + 2, w: p.w - 2, h: p.h - 2 }, e)) hurt(s, 1, cx(e));
@@ -440,7 +454,7 @@ function combat(s) {
       }
       for (const o of s.projs) if (o.hittable && !o.dead && overlap(q, o)) { o.dead = true; q.dead = true; fx(s, 'pop', { x: o.x + o.w / 2, y: o.y + o.h / 2, kind: o.kind }); }
     } else {
-      if (hb && q.hittable && overlap(hb, q) && p.atkDir === 's') { // 灯返し: 横に斬ると弾が灯をまとって跳ね返る
+      if (hb && q.hittable && overlap(hb, q) && (p.atkDir === 's' || p.atkDir === 'spin')) { // 灯返し: 横に斬ると弾が灯をまとって跳ね返る
         const sp = Math.max(2.6, Math.hypot(q.vx, q.vy)) * 1.35;
         q.from = 'player'; q.vx = p.face * sp; q.vy = Math.max(-1, Math.min(1, q.vy * 0.2)); q.grav = 0; q.home = 0; q.life = 90; q.dmg = 2; q.solid = true; q.hittable = false; q.refl = true; q.t = 0;
         s.reflects = (s.reflects || 0) + 1; s.hitstop = Math.max(s.hitstop, 4);

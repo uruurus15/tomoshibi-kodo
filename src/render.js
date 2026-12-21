@@ -1,6 +1,6 @@
 // render.js — canvas への描画（ドット絵ふう・手続き描画）
 import { T, VW, VH, TL, tileAt, cx, cy, clamp } from './core.js';
-import { attackBox } from './sim.js';
+import { attackBox, CHG_FULL, SPIN_T } from './sim.js';
 import { COSTUMES } from './levels.js';
 
 export const THEMES = {
@@ -151,6 +151,13 @@ export function createRenderer(canvas) {
       case 'after': after.push({ x: p.x, y: p.y, face: p.face, t: 12 }); break;
       case 'spring': burst(cx(p), p.y + p.h, 8, rgba(theme.glow, 0.9), 2, 20, 0.05, 2, true); break;
       case 'slash': break;
+      case 'chgFull': P({ x: cx(p), y: cy(p), life: 12, ring: true, size: 6, color: rgba(theme.glow, 0.9) }); burst(cx(p), cy(p), 8, '#fff4c8', 1.6, 14, 0, 1.5, true); break;
+      case 'spin': {
+        P({ x: e.x, y: e.y, life: 16, ring: true, size: 10, color: '#fff4c8' });
+        P({ x: e.x, y: e.y, life: 22, ring: true, size: 16, color: rgba(theme.glow, 0.8) });
+        for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; P({ x: e.x + Math.cos(a) * 14, y: e.y + Math.sin(a) * 10, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 1.6, life: 18, color: i % 2 ? '#fff4c8' : rgba(theme.glow, 0.9), size: 2, add: true }); }
+        break;
+      }
       case 'hit': {
         P({ x: e.x, y: e.y, life: 8, ring: true, size: 4, color: '#fff' });
         burst(e.x, e.y, 6, '#fff', 2.4, 14, 0.05, 2);
@@ -486,7 +493,26 @@ export function createRenderer(canvas) {
     drawPlayerBody(p, s, false);
     // 斬撃
     const hb = attackBox(p);
-    if (p.atkT > 2) {
+    // 溜めている間: 灯が体に集まり、溜まると脈打つ
+    if (p.chg > 8 && !p.deadT) {
+      const full = p.chg >= CHG_FULL, X = cx(p), Y = cy(p);
+      if (!full && frame % 3 === 0) { const a = Math.random() * 6.28, r = 18 + Math.random() * 6; P({ x: X + Math.cos(a) * r, y: Y + Math.sin(a) * r, vx: -Math.cos(a) * 1.2, vy: -Math.sin(a) * 1.2, life: 14, color: '#fff4c8', size: 1.5, add: true }); }
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const k = full ? 0.55 + 0.25 * Math.sin(frame * 0.4) : p.chg / CHG_FULL * 0.35;
+      ctx.fillStyle = rgba(theme.glow, k * 0.5); ctx.beginPath(); ctx.arc(X, Y, full ? 15 : 11, 0, 6.28); ctx.fill();
+      if (full) { ctx.strokeStyle = `rgba(255,244,200,${k})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X, Y, 13 + Math.sin(frame * 0.4) * 2, 0, 6.28); ctx.stroke(); }
+      ctx.restore();
+    }
+    if (p.atkDir === 'spin' && p.atkT > 0) {
+      // 一周する斬り: 回る光の輪と、その残り
+      const k = 1 - p.atkT / SPIN_T, X = cx(p), Y = cy(p) - 1, a0 = -p.face * k * 7.5;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let j = 0; j < 3; j++) {
+        ctx.strokeStyle = j === 0 ? `rgba(255,250,230,${0.95 - k * 0.5})` : rgba(theme.glow, (0.6 - j * 0.15) * (1 - k * 0.6)); ctx.lineWidth = j === 0 ? 3 : 2;
+        ctx.beginPath(); ctx.ellipse(X, Y, 26 - j * 3, 18 - j * 2, 0, a0 - j * 0.5, a0 - j * 0.5 + 3.6 * p.face, p.face < 0); ctx.stroke();
+      }
+      ctx.restore();
+    } else if (p.atkT > 2) {
       const k = (14 - p.atkT) / 12;
       ctx.save();
       ctx.strokeStyle = `rgba(255,250,230,${0.9 - k * 0.6})`; ctx.lineWidth = 3;

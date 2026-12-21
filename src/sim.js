@@ -2,7 +2,7 @@
 import { T, VW, K, PHYS, TL, CH, tileAt, isSolid, overlap, moveX, moveY, touchesHazard, boxSolid, rnd, fx, snd, cx, cy, approach, clamp, shoot, groundBelow, BLINK_P } from './core.js';
 import { LEVELS, RUSH } from './levels.js';
 const DEF = i => (i >= 100 ? RUSH[i - 100] : LEVELS[i]);
-import { ENEMY, SPAWN_TYPE, makeEnemy, ceilingSpots, pendulumSpots } from './enemies.js';
+import { ENEMY, SPAWN_TYPE, makeEnemy, ceilingSpots, pendulumSpots, HOT_MOTES, HOT_METER } from './enemies.js';
 import { BOSS } from './bosses.js';
 
 export { K, T };
@@ -82,6 +82,16 @@ export function newGame(stage, opts = {}) {
     }
     s.blinkRuns = run;
   }
+  // 金の蛍: 道のりのまん中あたりの敵の場所の、2升上（空いていれば）。場所は坑道の番号で決まる（rnd は使わない）
+  if (stage < 100 && L.gateX !== null) {
+    const x0 = L.start.x + 25, x1 = L.gateX - 12;
+    const cand = s.spawnList.filter(sp => SPAWN_TYPE[sp.ch] !== 'jar' && sp.x > x0 && sp.x < x1).sort((a, b) => a.x - b.x);
+    if (cand.length) {
+      const sp = cand[Math.floor(cand.length * (0.4 + ((stage * 7 + 3) % 5) * 0.06))];
+      let y = sp.y; for (let k = 0; k < 2 && y > 1 && !isSolid(s, sp.x, y - 1) && !isSolid(s, sp.x, y - 2); k++) y--;
+      s.hotaruAt = { x: sp.x, y, gx: L.gateX };
+    }
+  }
   spawnEnemies(s, true);
   return s;
 }
@@ -102,6 +112,7 @@ function spawnEnemies(s, first) {
     if (s.hard && e.hp > 1) e.hp = Math.ceil(e.hp * 1.5);
     s.enemies.push(e);
   }
+  if (s.hotaruAt && !s.hotaruGot && !s.hotaruFled) { const e = makeEnemy('hotaru', s.hotaruAt.x, s.hotaruAt.y); e.gx = (s.hotaruAt.gx - 1) * T; s.enemies.push(e); }
 }
 
 export function step(s, input) {
@@ -626,6 +637,12 @@ function kill(s, e) {
   fx(s, 'die', { x: cx(e), y: cy(e), type: e.type, chain: s.chain });
   if (s.chain >= BLAZE_CHAIN && e.type !== 'jar') blaze(s, e);
   snd(s, e.type === 'jar' ? 'jar' : 'kill');
+  if (e.type === 'hotaru') {
+    s.hotaruGot = true; s.p.meter = Math.min(99, s.p.meter + HOT_METER); dropMotes(s, e, HOT_MOTES);
+    fx(s, 'hotaruGot', { x: cx(e), y: cy(e) }); snd(s, 'relic'); s.hitstop = Math.max(s.hitstop || 0, 6); s.shake = Math.max(s.shake || 0, 5);
+    s.msg = { text: '金の蛍をつかまえた！（灯の粒がこぼれる）', t: 130 };
+    return;
+  }
   if (e.type === 'jar') {
     s.brokenJars.add(e.sx + ',' + e.sy);
     if (rnd(s) < (s.hard ? 0.18 : 0.4)) s.picks.push({ kind: 'heart', loose: true, x: cx(e) - 5, y: e.y, w: 10, h: 10, t: 0, vy: -2 });

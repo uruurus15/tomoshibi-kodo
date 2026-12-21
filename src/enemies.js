@@ -11,6 +11,7 @@ function stunned(s, e) {
 }
 function distP(s, e) { const p = s.p; return Math.hypot(cx(p) - cx(e), cy(p) - cy(e)); }
 function dxP(s, e) { return cx(s.p) - cx(e); }
+export const HOT_NEAR = 96, HOT_V = 1.55, HOT_FLEE = 330, HOT_MOTES = 14, HOT_METER = 40;
 
 export const ENEMY = {
   // 這い虫: 歩いて崖と壁で折り返す
@@ -198,6 +199,29 @@ export const ENEMY = {
       e.vx = e.face * 0.8;
       if (e.onGround && (wallAhead(s, e, e.face) || !floorAhead(s, e, e.face) || hazardAhead(s, e, e.face))) { e.face *= -1; e.vx = 0; }
       fall(e); moveX(s, e); moveY(s, e);
+    },
+  },
+  // 金の蛍: 坑道にひとつ。近づくと逃げだし、HOT_FLEE フレームで飛び去る。さわっても痛くない。捕まえると灯の粒がたくさん
+  hotaru: {
+    hp: 3, w: 10, h: 10, mote: 0, fly: true, harmless: true, noKnock: true,
+    init(e) { e.hx = e.x; e.hy = e.y; e.state = 0; e.t = 0; },
+    update(s, e) {
+      e.t++;
+      if (e.state === 0) {
+        e.x = e.hx + Math.cos(e.t * 0.03) * 10; e.y = e.hy + Math.sin(e.t * 0.05) * 6;
+        if (distP(s, e) < HOT_NEAR) { e.state = 1; e.t = 0; e.face = -(Math.sign(dxP(s, e)) || 1); fx(s, 'hotaruFlee', { x: cx(e), y: cy(e) }); snd(s, 'whoosh'); }
+        return;
+      }
+      // 逃げる: 主人公から遠ざかる向きへ、上下に揺れながら。壁に当たると向きを変える。斬られると少しのあいだ遅くなる
+      const slow = e.stun > 0 ? 0.35 : 1; if (e.stun > 0) e.stun--;
+      if (e.t % 50 === 0 && Math.abs(dxP(s, e)) < 60) e.face = -(Math.sign(dxP(s, e)) || e.face);
+      e.vx = e.face * HOT_V * slow;
+      e.vy = (Math.sin(e.t * 0.09) * 1.1 + clamp((e.hy - 10 - e.y) * 0.02, -0.6, 0.6)) * slow;
+      moveX(s, e); if (e.hitWall) e.face *= -1;
+      moveY(s, e);
+      if (e.gx != null && e.x > e.gx) { e.x = e.gx; e.face = -1; }
+      if (e.t % 3 === 0) fx(s, 'hotaruTrail', { x: cx(e), y: cy(e) });
+      if (e.t > HOT_FLEE) { e.dead = true; e.gone = true; s.hotaruFled = true; fx(s, 'hotaruGone', { x: cx(e), y: cy(e) }); s.msg = { text: '金の蛍は飛んでいってしまった', t: 110 }; }
     },
   },
   // 壺: 割ると灯の粒やハートが出る

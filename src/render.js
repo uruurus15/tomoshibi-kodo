@@ -17,6 +17,7 @@ function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
+  const flashL = []; // ひとときの明かり（金の蛍をつかまえたとき）
   const light = document.createElement('canvas'); light.width = VW; light.height = VH;
   const lctx = light.getContext('2d');
   let tileLayer = null, tileFor = null, bg = null, bgFor = null;
@@ -140,7 +141,7 @@ export function createRenderer(canvas) {
   function burst(x, y, n, color, sp = 2, life = 26, g = 0.08, size = 2, add = false) {
     for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (0.3 + Math.random()); P({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, g, life: life * (0.6 + Math.random() * 0.6), color, size, add }); }
   }
-  const ENEMY_COL = { crawler: '#8a6a4a', hopper: '#7aa04a', bat: '#6a5a8a', spitter: '#b0608a', knight: '#8a90a8', wisp: '#9ffff0', rock: '#777', jar: '#b07a50', puff: '#c0a0d0' };
+  const ENEMY_COL = { crawler: '#8a6a4a', hopper: '#7aa04a', bat: '#6a5a8a', spitter: '#b0608a', knight: '#8a90a8', wisp: '#9ffff0', hotaru: '#ffe070', rock: '#777', jar: '#b07a50', puff: '#c0a0d0' };
 
   function onFx(s, e) {
     const p = s.p;
@@ -178,6 +179,10 @@ export function createRenderer(canvas) {
         break;
       }
       case 'blazeBoom': burst(e.x, e.y, 22, '#ffa040', 2.8, 26, 0.04, 2, true); burst(e.x, e.y, 8, '#fff2c0', 1.6, 16, 0, 2, true); P({ x: e.x, y: e.y, life: 22, ring: true, size: 6, color: 'rgba(255,170,70,0.9)' }); P({ x: e.x, y: e.y, life: 14, ring: true, size: 16, color: 'rgba(255,230,150,0.8)' }); break;
+      case 'hotaruFlee': burst(e.x, e.y, 8, '#ffe070', 1.6, 22, 0, 1.5, true); break;
+      case 'hotaruTrail': P({ x: e.x + (Math.random() - 0.5) * 4, y: e.y + 2, vx: (Math.random() - 0.5) * 0.3, vy: 0.15, life: 30, color: Math.random() < 0.5 ? '#ffe070' : '#fff4c0', size: 1, add: true }); break;
+      case 'hotaruGone': burst(e.x, e.y, 12, '#ffe070', 1.2, 26, -0.02, 1, true); break;
+      case 'hotaruGot': flashL.push({ x: e.x, y: e.y, t: 60 }); burst(e.x, e.y, 40, '#ffe070', 3.4, 64, 0.03, 2, true); burst(e.x, e.y, 16, '#ffffff', 2.2, 36, 0, 1.5, true); for (let i = 0; i < 16; i++) P({ x: e.x + (Math.random() - 0.5) * 40, y: e.y + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 0.3, vy: -0.4 - Math.random() * 0.6, life: 70 + Math.random() * 30, color: Math.random() < 0.5 ? '#ffe070' : '#fff4c0', size: 1.5, add: true }); P({ x: e.x, y: e.y, life: 40, ring: true, size: 16, color: 'rgba(255,224,112,0.7)', add: true }); P({ x: e.x, y: e.y, life: 22, ring: true, size: 6, color: 'rgba(255,224,112,0.9)', add: true }); P({ x: e.x, y: e.y, life: 30, ring: true, size: 10, color: 'rgba(255,255,255,0.6)', add: true }); break;
       case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.type] || '#fff', 2.2, 30, 0.1, 2); burst(e.x, e.y, 6, '#fff', 1.4, 18, 0, 1, true); P({ x: e.x, y: e.y, life: 14, ring: true, size: 5, color: rgba(theme.glow, 0.9), add: true }); for (let i = 0; i < 5; i++) P({ x: e.x + (Math.random() - 0.5) * 8, y: e.y, vx: (Math.random() - 0.5) * 0.4, vy: -0.6 - Math.random() * 0.8, life: 40 + Math.random() * 20, color: rgba(theme.glow, 0.8), size: 1, add: true }); break;
       case 'touka': {
         toukaF = 50; toukaAt = { x: e.x, y: e.y };
@@ -728,6 +733,17 @@ export function createRenderer(canvas) {
         } else { ctx.fillStyle = C('#5a5f78'); ctx.fillRect(f > 0 ? X + 9 : X - 1, Y + 10, 4, 6); }
         break;
       }
+      case 'hotaru': { // 金の蛍: 金色に光るお尻と小さな羽。逃げているあいだは羽ばたきが速い
+        const fl = e.state === 1, wf = Math.sin(frame * (fl ? 1.2 : 0.5)) * 3;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const gl = 0.45 + Math.sin(frame * 0.15) * 0.2; ctx.fillStyle = `rgba(255,210,80,${gl})`; ctx.beginPath(); ctx.arc(X + 5, Y + 6, 7, 0, 6.28); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = 'rgba(255,255,230,0.75)'; ctx.beginPath(); ctx.ellipse(X + 2, Y + 2 - wf * 0.3, 3, 1.6 + Math.abs(wf) * 0.3, -0.5, 0, 6.28); ctx.fill(); ctx.beginPath(); ctx.ellipse(X + 8, Y + 2 - wf * 0.3, 3, 1.6 + Math.abs(wf) * 0.3, 0.5, 0, 6.28); ctx.fill();
+        ctx.fillStyle = C('#3a2a18'); ctx.fillRect(X + 3, Y + 2, 4, 4);
+        ctx.fillStyle = '#ffe070'; ctx.beginPath(); ctx.arc(X + 5, Y + 7, 3, 0, 6.28); ctx.fill();
+        ctx.fillStyle = '#fff8d0'; ctx.fillRect(X + 4, Y + 6, 2, 2);
+        break;
+      }
       case 'wisp': {
         const r = 4 + Math.sin(frame * 0.2 + e.sx) * 0.6;
         ctx.fillStyle = C(e.state === 1 ? '#ffffff' : s.def.theme === 'forge' ? '#ffb050' : '#9ffff0');
@@ -933,6 +949,7 @@ export function createRenderer(canvas) {
     for (const e of s.enemies) {
       if (e.dead) continue;
       if (e.type === 'wisp') L(cx(e), cy(e), 48, 0.9);
+      if (e.type === 'hotaru') L(cx(e), cy(e), 40, 0.8);
       else if (e.type === 'jet' && e.phase === 2) L(cx(e), e.y + e.h - 20, 60, 0.9);
       else if (e.type === 'knight') L(cx(e), e.y + 2, 14, 0.5);
     }
@@ -943,6 +960,7 @@ export function createRenderer(canvas) {
       else L(q.x + q.w / 2, q.y + q.h / 2, 16, 0.4);
     }
     for (const k of s.picks) if (k.kind === 'shard' || k.kind === 'relic') L(cx(k), cy(k), 20, 0.5);
+    for (const f of flashL) { const k = f.t / 60; L(f.x, f.y, 40 + 80 * k, Math.min(1, 1.4 * k)); }
     if (s.boss && !s.boss.dead && s.arenaT > 40) {
       const b = s.boss;
       if (b.type === 'golem') L(cx(b), b.y + 19, 70, 0.8);
@@ -962,6 +980,8 @@ export function createRenderer(canvas) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const G = (x, y, r, c, a) => { x -= ox; y -= oy; if (x < -r || y < -r || x > VW + r || y > VH + r) return; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(c, a)); g.addColorStop(1, rgba(c, 0)); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };
     if (!(p.deadT > 0)) G(cx(p) - p.face * 6, p.y + 6, 40, [255, 200, 120], 0.12);
+    for (const f of flashL) G(f.x, f.y, 70, [255, 220, 110], 0.4 * f.t / 60);
+    for (let i = flashL.length - 1; i >= 0; i--) if (--flashL[i].t <= 0) flashL.splice(i, 1);
     for (const b of s.beacons) if (b.lit) G(cx(b), b.y + 4, 40, [255, 190, 90], 0.25);
     for (const q of s.projs) if (q.kind === 'light') G(q.x + q.w / 2, q.y + q.h / 2, 26, [255, 210, 120], 0.4); else if (q.kind === 'fire' || q.kind === 'pillar') G(q.x + q.w / 2, q.y + q.h / 2, 24, [255, 120, 40], 0.35);
     if (s.def.theme === 'forge') for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx += 3) if (tileAt(s, tx, ty) === TL.LIQUID && tileAt(s, tx, ty - 1) !== TL.LIQUID) G(tx * T + 8, ty * T, 40, [255, 100, 30], 0.18);

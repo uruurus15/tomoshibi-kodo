@@ -65,6 +65,12 @@ export function newGame(stage, opts = {}) {
   }
   s.signs.sort((a, b) => a.x - b.x).forEach((g, i) => { g.text = def.signs[i] || ''; si++; });
   s.spawnList = L.spawns.filter(sp => SPAWN_TYPE[sp.ch]);
+  // ぬめり玉: 1面はいちばん奥の這い虫ひとつ、2面からは這い虫みんなと跳ね虫の半分をぬめり玉に（並びで決める。rnd は使わない）
+  if (stage < 100) {
+    const ground = s.spawnList.filter(sp => sp.ch === 'c' || sp.ch === 'h').sort((a, b) => a.x - b.x);
+    const conv = new Set(stage === 0 ? ground.filter(sp => sp.ch === 'c').slice(-1) : ground.filter((sp, i) => sp.ch === 'c' || i % 2 === 0));
+    s.spawnList = s.spawnList.map(sp => conv.has(sp) ? { ch: 'l', x: sp.x, y: sp.y } : sp);
+  }
   if (stage >= 1 && stage < 100) { if (!L.dspots) L.dspots = ceilingSpots(def.rows, L.start, L.gateX, 2 + stage); s.spawnList = s.spawnList.concat(L.dspots); }
   // 振り子の鉄球（ステージ3〜5。天井から吊るされて道の上を行き来する）
   if (stage >= 2 && stage < 100) {
@@ -642,6 +648,15 @@ function kill(s, e) {
     fx(s, 'hotaruGot', { x: cx(e), y: cy(e) }); snd(s, 'relic'); s.hitstop = Math.max(s.hitstop || 0, 6); s.shake = Math.max(s.shake || 0, 5);
     s.msg = { text: '金の蛍をつかまえた！（灯の粒がこぼれる）', t: 130 };
     return;
+  }
+  if (e.type === 'slime' && !e.mini) { // ふたつに分かれる
+    for (const d of [-1, 1]) {
+      const k = makeEnemy('slime', Math.floor(cx(e) / T), Math.floor((e.y + e.h - 1) / T));
+      k.mini = true; k.w = 9; k.h = 7; k.hp = 1; k.x = cx(e) - 4.5 + d * 3; k.y = e.y + e.h - 7 - 2; k.vx = d * 1.6; k.vy = -2.6; k.t = 30 + (d > 0 ? 8 : 0); k.face = d; k.hitId = s.p.atkId; k.stun = 0;
+      if (s.hard) k.hp = 1;
+      s.enemies.push(k);
+    }
+    fx(s, 'slimeSplit', { x: cx(e), y: cy(e) });
   }
   if (e.type === 'jar') {
     s.brokenJars.add(e.sx + ',' + e.sy);

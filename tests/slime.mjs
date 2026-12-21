@@ -1,0 +1,20 @@
+// slime.mjs — ぬめり玉: 倒すと小さなぬめり玉2つに分かれ、小さいのは分かれない。分かれた子はその斬りでは当たらない。坑道ごとに置き換わる
+import { newGame, step, hitEnemy } from '../src/sim.js';
+import { makeEnemy } from '../src/enemies.js';
+let bad = 0; const NG = m => { bad++; console.log('NG ' + m); };
+let total = 0; for (let st = 0; st < 5; st++) total += newGame(st).enemies.filter(e => e.type === 'slime').length;
+if (total < 3) NG('ぬめり玉が少ない ' + total);
+const s = newGame(0); s.spawnList = []; s.enemies = []; for (let i = 0; i < 20; i++) step(s, 0);
+const p = s.p, tx = Math.floor((p.x + p.w / 2) / 16) + 5, ty = Math.floor((p.y + p.h) / 16) - 1;
+const e = makeEnemy('slime', tx, ty); s.enemies.push(e);
+for (let i = 0; i < 20; i++) step(s, 0);
+hitEnemy(s, e, 1, 'r'); for (let i = 0; i < 30; i++) step(s, 0);
+hitEnemy(s, e, 1, 'r');
+const kids = s.enemies.filter(k => k.type === 'slime' && k.mini);
+if (!e.dead) NG('倒れない');
+if (kids.length !== 2) NG('分かれた数 ' + kids.length);
+if (kids.some(k => k.hitId !== p.atkId)) NG('子がその斬りで当たる');
+for (const k of kids) hitEnemy(s, k, 1, 'r');
+if (s.enemies.filter(k => k.type === 'slime' && !k.dead).length) NG('小さいのが分かれた / 倒れない');
+console.log(bad ? `slime ${bad} NG` : `slime OK（5つの坑道で ${total} 匹・倒すと2つに分かれる）`);
+if (bad) process.exitCode = 1;

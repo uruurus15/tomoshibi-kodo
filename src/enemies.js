@@ -25,6 +25,28 @@ export const ENEMY = {
       fall(e); moveX(s, e); moveY(s, e);
     },
   },
+  // ぬめり玉: ぷるぷる弾みながら近づく。倒すと小さなぬめり玉2つに分かれる（小さいのは分かれない）
+  slime: {
+    hp: 2, w: 14, h: 10, mote: 1,
+    init(e) { e.t = 40 + (e.sx * 7) % 30; e.face = -1; },
+    update(s, e) {
+      if (stunned(s, e)) return;
+      const wasAir = !e.onGround;
+      if (e.onGround) {
+        e.vx = approach(e.vx, 0, 0.25);
+        if (--e.t <= 0) {
+          const near = distP(s, e) < 150;
+          if (near) e.face = Math.sign(dxP(s, e)) || e.face;
+          else if (wallAhead(s, e, e.face) || !floorAhead(s, e, e.face) || hazardAhead(s, e, e.face)) e.face *= -1;
+          e.vx = e.face * (e.mini ? 1.3 : 1.0) * (near ? 1 : 0.6); e.vy = e.mini ? -3.4 : -3; e.t = e.mini ? 38 : 56;
+        }
+      }
+      if (!e.onGround && hazardAhead(s, e, Math.sign(e.vx) || e.face) && e.vy > 0) e.vx *= 0.8;
+      fall(e); moveX(s, e); moveY(s, e);
+      if (wasAir && e.onGround) { e.squash = 8; }
+      if (e.squash > 0) e.squash--;
+    },
+  },
   // 跳ね虫: 間をおいてプレイヤーへ跳ぶ
   hopper: {
     hp: 2, w: 12, h: 12, mote: 1,
@@ -232,7 +254,7 @@ export const ENEMY = {
   },
 };
 
-export const SPAWN_TYPE = { c: 'crawler', h: 'hopper', b: 'bat', s: 'spitter', k: 'knight', w: 'wisp', r: 'rock', f: 'jet', j: 'jar', u: 'puff', d: 'drop' };
+export const SPAWN_TYPE = { l: 'slime', c: 'crawler', h: 'hopper', b: 'bat', s: 'spitter', k: 'knight', w: 'wisp', r: 'rock', f: 'jet', j: 'jar', u: 'puff', d: 'drop' };
 
 // 天井ぐもの置き場: 岩の天井の真下で、下に4マス以上の空きと床があるところ。間をあけて n 匹まで
 // 振り子の鉄球を吊るせる所: 岩の天井の下が縦に5〜8升あいていて、左右3升も同じだけあき、下は歩ける床

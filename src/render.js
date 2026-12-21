@@ -141,7 +141,7 @@ export function createRenderer(canvas) {
   function burst(x, y, n, color, sp = 2, life = 26, g = 0.08, size = 2, add = false) {
     for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (0.3 + Math.random()); P({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, g, life: life * (0.6 + Math.random() * 0.6), color, size, add }); }
   }
-  const ENEMY_COL = { crawler: '#8a6a4a', hopper: '#7aa04a', bat: '#6a5a8a', spitter: '#b0608a', knight: '#8a90a8', wisp: '#9ffff0', hotaru: '#ffe070', rock: '#777', jar: '#b07a50', puff: '#c0a0d0' };
+  const ENEMY_COL = { crawler: '#8a6a4a', hopper: '#7aa04a', bat: '#6a5a8a', spitter: '#b0608a', knight: '#8a90a8', wisp: '#9ffff0', hotaru: '#ffe070', slime: '#a8e060', rock: '#777', jar: '#b07a50', puff: '#c0a0d0' };
 
   function onFx(s, e) {
     const p = s.p;
@@ -179,6 +179,7 @@ export function createRenderer(canvas) {
         break;
       }
       case 'blazeBoom': burst(e.x, e.y, 22, '#ffa040', 2.8, 26, 0.04, 2, true); burst(e.x, e.y, 8, '#fff2c0', 1.6, 16, 0, 2, true); P({ x: e.x, y: e.y, life: 22, ring: true, size: 6, color: 'rgba(255,170,70,0.9)' }); P({ x: e.x, y: e.y, life: 14, ring: true, size: 16, color: 'rgba(255,230,150,0.8)' }); break;
+      case 'slimeSplit': burst(e.x, e.y, 12, '#b8f070', 2, 22, 0.12, 2); break;
       case 'hotaruFlee': burst(e.x, e.y, 8, '#ffe070', 1.6, 22, 0, 1.5, true); break;
       case 'hotaruTrail': P({ x: e.x + (Math.random() - 0.5) * 4, y: e.y + 2, vx: (Math.random() - 0.5) * 0.3, vy: 0.15, life: 30, color: Math.random() < 0.5 ? '#ffe070' : '#fff4c0', size: 1, add: true }); break;
       case 'hotaruGone': burst(e.x, e.y, 12, '#ffe070', 1.2, 26, -0.02, 1, true); break;
@@ -690,6 +691,16 @@ export function createRenderer(canvas) {
         ctx.fillStyle = C(e.state === 1 && frame % 6 < 3 ? '#f0d0ff' : '#b088c8'); ctx.beginPath(); ctx.arc(ccx, ccy, r, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = C('#e8d0f8'); for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.3; ctx.fillRect(Math.round(ccx + Math.cos(a) * r * 0.6), Math.round(ccy + Math.sin(a) * r * 0.6), 1, 1); }
         ctx.fillStyle = C('#2a1a30'); ctx.fillRect(Math.round(ccx) - 2, Math.round(ccy) - 1, 1, 2); ctx.fillRect(Math.round(ccx) + 1, Math.round(ccy) - 1, 1, 2);
+        break;
+      }
+      case 'slime': { // ぬめり玉: 半透明の黄緑のぷるぷる。着地でつぶれ、跳ぶと縦にのびる
+        const k = (e.squash || 0) / 8, st = e.onGround ? 1 + k * 0.35 + 0.04 * Math.sin(frame * 0.2 + e.sx) : 0.85, sh = 1 / st;
+        const w = e.w * st, h = e.h * sh * (e.onGround ? 1 : 1.2), bx = X + e.w / 2, by = Y + e.h;
+        ctx.fillStyle = C('rgba(150,210,90,0.85)'); ctx.beginPath(); ctx.ellipse(bx, by - h / 2, w / 2, h / 2, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = C('rgba(210,250,150,0.9)'); ctx.beginPath(); ctx.ellipse(bx - w * 0.18, by - h * 0.68, w * 0.16, h * 0.14, -0.4, 0, 6.28); ctx.fill();
+        ctx.fillStyle = C('rgba(90,150,50,0.9)'); ctx.fillRect(Math.round(bx - w / 2 + 1), Math.round(by - 1), Math.round(w - 2), 1);
+        const ex = Math.round(bx + (f > 0 ? 1 : -2)), ey = Math.round(by - h * 0.55);
+        ctx.fillStyle = C('#1a2a10'); ctx.fillRect(ex - 2, ey, 1, e.mini ? 1 : 2); ctx.fillRect(ex + 2, ey, 1, e.mini ? 1 : 2);
         break;
       }
       case 'hopper': {

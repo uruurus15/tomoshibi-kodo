@@ -121,3 +121,10 @@ button { font: inherit; }
 .lant::before { content: ''; position: absolute; left: 4px; top: -3px; width: 6px; height: 3px; background: #6a3a20; border-radius: 2px; }
 @keyframes lantup { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate(var(--dx), -110vh); opacity: 0.2; } }
 #scr-result { overflow: hidden; }
+
+/* あそびかた: 見出しつきの短い箇条を2列に */
+.hgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em 1.6em; max-width: 94%; text-align: left; font-size: 0.9em; line-height: 1.5; }
+.hgrid h4 { margin: 0 0 0.15em; font-size: 1.05em; color: #ffd890; letter-spacing: 0.06em; border-bottom: 1px solid rgba(255,216,144,0.25); }
+.hgrid ul { margin: 0; padding-left: 1.1em; }
+.hgrid li { margin: 0.12em 0; }
+.hgrid .lead { grid-column: 1 / -1; margin: 0; }

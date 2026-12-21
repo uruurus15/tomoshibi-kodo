@@ -195,7 +195,11 @@ function updatePlayer(s) {
     if (p.dashT === 0) p.vx = p.face * PHYS.run;
     if (p.dashT % 2 === 0) fx(s, 'after', {});
   } else {
-    if (ab.dash && (P & K.S) && p.dashOk && p.dashCd === 0 && p.hurtT === 0) {
+    if (ab.dash && (P & K.S) && (I & K.D) && !p.onGround && !p.plunge && p.dashOk && p.hurtT === 0) { // 急降下
+      p.plunge = true; p.plungeY = p.y; p.dashOk = false; p.dashCd = PHYS.dashCd; p.atkT = 0; p.wallLock = 0; p.jumpHeld = false; p.boost = false; p.vx = 0; p.vy = PLUNGE_V;
+      s.plunges = (s.plunges || 0) + 1; snd(s, 'dash'); fx(s, 'plunge', {});
+    }
+    if (ab.dash && !p.plunge && (P & K.S) && p.dashOk && p.dashCd === 0 && p.hurtT === 0) {
       if (dir) p.face = dir;
       p.dashT = PHYS.dashT; p.dashOk = false; p.dashCd = PHYS.dashCd; p.atkT = 0; p.wallLock = 0;
       p.vy = 0; p.jumpHeld = false;
@@ -250,6 +254,16 @@ function updatePlayer(s) {
     }
   }
 
+  if (p.plunge) {
+    if (p.vy < 0 || p.hurtT > 0 || p.inDraft) p.plunge = false;
+    else {
+      p.vx = 0; p.vy = PLUNGE_V; p.wall = 0;
+      if (s.f % 2 === 0) fx(s, 'after', {});
+      // 壊せる岩は突き抜ける
+      const ty = Math.floor((p.y + p.h + p.vy) / T), x0 = Math.floor(p.x / T), x1 = Math.floor((p.x + p.w - 0.001) / T);
+      for (let tx = x0; tx <= x1; tx++) if (tileAt(s, tx, ty) === TL.BREAK) { s.tiles[ty * s.w + tx] = TL.EMPTY; fx(s, 'breakWall', { x: tx * T + 8, y: ty * T + 8 }); snd(s, 'break'); s.shake = Math.max(s.shake, 3); }
+    }
+  }
   moveX(s, p);
   const oldB = p.y + p.h;
   moveY(s, p, p.dropT > 0);
@@ -258,6 +272,7 @@ function updatePlayer(s) {
   if (p.onGround) {
     p.coyote = PHYS.coyote; p.airJ = 1; p.dashOk = true;
     if (!wasGround) { p.landT = 6; snd(s, 'land'); fx(s, 'landDust', {}); }
+    if (p.plunge) { p.plunge = false; quake(s); }
     const gc = p.groundCode;
     if (gc === TL.SPRING) { p.vy = PHYS.spring; p.onGround = false; p.jumpHeld = false; p.boost = true; p.airJ = 1; snd(s, 'spring'); fx(s, 'spring', {}); }
     // 崩れる床
@@ -296,6 +311,7 @@ export function hurt(s, dmg, srcX, haz) {
   if (p.deadT || p.hazT) return;
   if (s.god && !haz) return;
   if (p.inv > 0 && !haz) return;
+  p.plunge = false;
   if (!(p.inv > 0 && haz) && !s.god) p.hp -= dmg;
   s.hitstop = 7; s.shake = 12; snd(s, 'hurt'); fx(s, 'hurt', { x: cx(p), y: cy(p) });
   if (s.chain >= 3) fx(s, 'chainEnd', { n: s.chain, broken: true });
@@ -464,6 +480,12 @@ function combat(s) {
       e.hitId = p.atkId;
       hitEnemy(s, e, p.atkDir === 'spin' ? 3 : 1, p.atkDir, 'slash');
     }
+    if (p.plunge && !def.noHit && e.hittable !== false && overlap({ x: p.x - 2, y: p.y + p.h - 6, w: p.w + 4, h: 10 }, e)) {
+      p.plunge = false; s.stomps = (s.stomps || 0) + 1;
+      hitEnemy(s, e, e.isBoss ? 1 : 2, 'q', 'stomp'); pogo(s); p.inv = Math.max(p.inv, 12);
+      fx(s, 'stomp', { x: cx(p), y: p.y + p.h }); snd(s, 'quake'); s.shake = Math.max(s.shake, 4);
+      continue;
+    }
     const harm = e.harm !== undefined ? e.harm : !def.harmless;
     if (harm && overlap({ x: p.x + 1, y: p.y + 2, w: p.w - 2, h: p.h - 2 }, e)) hurt(s, 1, cx(e));
     if (e.boxes) for (const bx of e.boxes) if (overlap(p, bx)) hurt(s, 1, cx(e));
@@ -522,6 +544,26 @@ function hitEnemy(s, e, dmg, dir, kind) {
   }
   if (e.hp <= 0) kill(s, e);
   return true;
+}
+
+// 急降下の地響き: 空中で ↓＋ダッシュ → PLUNGE_V でまっすぐ落ち、着地で左右 QUAKE_R の地上の敵に2（ボスは1）。敵の上に落ちると踏みつけて跳ねる
+export const PLUNGE_V = 7.6, QUAKE_R = 72;
+function quake(s) {
+  const p = s.p, x = cx(p), y = p.y + p.h, fall = y - (p.plungeY + p.h);
+  const r = QUAKE_R + Math.min(24, Math.max(0, fall - 32) * 0.25);
+  s.quakes = (s.quakes || 0) + 1; s.shake = Math.max(s.shake, 6); s.hitstop = Math.max(s.hitstop, 3); p.landT = 10;
+  fx(s, 'quake', { x, y, r }); snd(s, 'quake');
+  const targets = s.enemies.slice();
+  if (s.boss && !s.boss.dead && s.arenaT > 70) targets.push(s.boss);
+  for (const e of targets) {
+    if (e.dead || e.hittable === false) continue;
+    const def = e.isBoss ? BOSS[e.type] : ENEMY[e.type];
+    if (!def || def.noHit) continue;
+    const dx = Math.abs(cx(e) - x) - e.w / 2, dy = Math.abs(e.y + e.h - y);
+    if (dx > r || dy > (def.fly ? 10 : 22)) continue;
+    s.quakeHits = (s.quakeHits || 0) + 1;
+    if (hitEnemy(s, e, e.isBoss ? 1 : 2, 'q', 'quake') && !e.dead && !e.isBoss && !def.noKnock && !def.fly) e.vy = -3;
+  }
 }
 
 // 灯の誘爆: 連撃が BLAZE_CHAIN 以上のあいだに倒した敵は、少しおいて灯が弾け、半径 BLAZE_R の敵に1当たる（壺とボスは別）。誘爆で倒れた敵もまた弾ける

@@ -23,6 +23,7 @@ export function createRenderer(canvas) {
   const cam = { x: 0, y: 0, init: false };
   const parts = [];
   const after = [];
+  const quakes = []; // 地響きの波
   let theme = THEMES.moss;
   let frame = 0, chainPop = 0, fg = null, fgFor = null;
   const banners = [];
@@ -131,7 +132,7 @@ export function createRenderer(canvas) {
     theme = THEMES[s.def.theme];
     if (tileFor !== s.L) { tileLayer = makeTiles(s); tileFor = s.L; }
     if (bgFor !== s.def.theme) { bg = makeBg(s.def.theme); bgFor = s.def.theme; }
-    cam.init = false; parts.length = 0; after.length = 0; banners.length = 0; chainPop = 0;
+    cam.init = false; parts.length = 0; after.length = 0; quakes.length = 0; banners.length = 0; chainPop = 0;
   }
 
   // ---------- 粒 ----------
@@ -166,6 +167,14 @@ export function createRenderer(canvas) {
       }
       case 'spark': burst(e.x, e.y, 7, '#ffe9a0', 2.6, 14, 0.05, 1, true); break;
       case 'blaze': for (let i = 0; i < 8; i++) { const an = i * 0.785; P({ x: e.x + Math.cos(an) * 14, y: e.y + Math.sin(an) * 14, vx: -Math.cos(an) * 1.9, vy: -Math.sin(an) * 1.9, life: 7, size: 2, color: '#ffb050', add: true }); } break;
+      case 'plunge': P({ x: cx(p), y: cy(p), life: 10, ring: true, size: 5, color: '#fff4c8' }); break;
+      case 'stomp': burst(e.x, e.y, 12, '#fff4c8', 2.2, 18, 0.05, 2, true); P({ x: e.x, y: e.y, life: 12, ring: true, size: 8, color: rgba(theme.glow, 0.9) }); break;
+      case 'quake': {
+        quakes.push({ x: e.x, y: e.y, r: e.r, t: 0 });
+        for (let i = 0; i < 18; i++) { const d = (i % 2 ? 1 : -1); P({ x: e.x + d * Math.random() * 10, y: e.y - 1, vx: d * (1 + Math.random() * 3.2), vy: -0.6 - Math.random() * 1.6, g: 0.12, life: 26 + Math.random() * 12, color: i % 3 ? 'rgba(215,205,190,0.8)' : theme.rock2, size: i % 3 ? 2 : 3 }); }
+        for (let i = 0; i < 10; i++) P({ x: e.x + (Math.random() - 0.5) * 20, y: e.y - 2, vx: (Math.random() - 0.5) * 1.5, vy: -1.5 - Math.random() * 2, g: 0.06, life: 26, color: rgba(theme.glow, 0.9), size: 2, add: true });
+        break;
+      }
       case 'blazeBoom': burst(e.x, e.y, 22, '#ffa040', 2.8, 26, 0.04, 2, true); burst(e.x, e.y, 8, '#fff2c0', 1.6, 16, 0, 2, true); P({ x: e.x, y: e.y, life: 22, ring: true, size: 6, color: 'rgba(255,170,70,0.9)' }); P({ x: e.x, y: e.y, life: 14, ring: true, size: 16, color: 'rgba(255,230,150,0.8)' }); break;
       case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.type] || '#fff', 2.2, 30, 0.1, 2); burst(e.x, e.y, 6, '#fff', 1.4, 18, 0, 1, true); P({ x: e.x, y: e.y, life: 14, ring: true, size: 5, color: rgba(theme.glow, 0.9), add: true }); for (let i = 0; i < 5; i++) P({ x: e.x + (Math.random() - 0.5) * 8, y: e.y, vx: (Math.random() - 0.5) * 0.4, vy: -0.6 - Math.random() * 0.8, life: 40 + Math.random() * 20, color: rgba(theme.glow, 0.8), size: 1, add: true }); break;
       case 'chain': chainPop = 30; banners.push({ text: `${e.n} 連撃！`, t: 0 }); burst(e.x, e.y, 18, '#ffe08a', 2.4, 26, -0.02, 2, true); break;
@@ -192,6 +201,7 @@ export function createRenderer(canvas) {
     for (const q of parts) { q.t++; q.vy += q.g; q.x += q.vx; q.y += q.vy; }
     for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t >= parts[i].life) parts.splice(i, 1);
     for (const a of after) a.t--;
+    for (let i = quakes.length - 1; i >= 0; i--) if (++quakes[i].t > 24) quakes.splice(i, 1);
     for (let i = after.length - 1; i >= 0; i--) if (after[i].t <= 0) after.splice(i, 1);
     // 環境の粒
     if (frame % 6 === 0 && parts.length < 220) {
@@ -374,6 +384,18 @@ export function createRenderer(canvas) {
     // 光る粒（加算）
     ctx.save(); ctx.translate(-ox, -oy); ctx.globalCompositeOperation = 'lighter';
     for (const q of parts) if (q.add) drawPart(q);
+    ctx.globalAlpha = 1;
+    for (const w of quakes) { // 地を走る波（左右へ広がる光の弧と、地面のひび）
+      const k = w.t / 24, d = w.r * (1 - Math.pow(1 - k, 2)), a = 1 - k;
+      ctx.fillStyle = rgba(theme.glow, 0.35 * a); ctx.fillRect(w.x - d, w.y - 1, d * 2, 2);
+      for (const sx of [-1, 1]) {
+        const X = w.x + sx * d;
+        ctx.fillStyle = 'rgba(255,240,200,' + (0.85 * a).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(X, w.y, 4 + 4 * a, 14 * a + 4, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = rgba(theme.glow, 0.5 * a);
+        ctx.beginPath(); ctx.ellipse(X - sx * 8, w.y, 5, 9 * a + 3, 0, Math.PI, 0); ctx.fill();
+      }
+    }
     // 液体・溶岩のにじみ
     ctx.restore();
     drawAmbient(s, ox, oy);

@@ -181,8 +181,10 @@ function updatePlayer(s) {
     }
     p.chg = 0;
   }
+  // 灯華: ゲージ満タンで ↓＋灯弾 → 画面の敵みんなに当て、敵の弾を消す
+  if ((P & K.F) && (I & K.D) && p.fireCd === 0 && p.meter >= TOUKA_COST && p.hurtT === 0) touka(s);
   // 灯弾
-  if ((P & K.F) && p.fireCd === 0 && p.meter >= 33 && p.hurtT === 0) {
+  else if ((P & K.F) && p.fireCd === 0 && p.meter >= 33 && p.hurtT === 0) {
     p.meter -= 33; p.fireCd = 20;
     shoot(s, { x: cx(p) + p.face * 8, y: cy(p) - 1, w: 10, h: 8, vx: p.face * 5.2, kind: 'light', from: 'player', dmg: 2, life: 60 });
     s.lastShotVx = p.face; snd(s, 'shot');
@@ -563,6 +565,27 @@ function quake(s) {
     if (dx > r || dy > (def.fly ? 10 : 22)) continue;
     s.quakeHits = (s.quakeHits || 0) + 1;
     if (hitEnemy(s, e, e.isBoss ? 1 : 2, 'q', 'quake') && !e.dead && !e.isBoss && !def.noKnock && !def.fly) e.vy = -3;
+  }
+}
+
+// 灯華: ゲージ 99 をぜんぶ使い、プレイヤーから画面の広さ（TOUKA_W×TOUKA_H の半分）にいる敵に TOUKA_DMG（ボス TOUKA_BOSS）、敵の弾を消す。少しのあいだ無敵
+export const TOUKA_COST = 99, TOUKA_DMG = 3, TOUKA_BOSS = 4, TOUKA_W = 520, TOUKA_H = 300, TOUKA_INV = 45;
+function touka(s) {
+  const p = s.p, x = cx(p), y = cy(p);
+  p.meter = 0; p.fireCd = 30; p.inv = Math.max(p.inv, TOUKA_INV); p.chg = 0;
+  s.toukas = (s.toukas || 0) + 1; s.hitstop = Math.max(s.hitstop, 8); s.shake = Math.max(s.shake, 10);
+  fx(s, 'touka', { x, y }); snd(s, 'touka');
+  const inView = (ox, oy) => Math.abs(ox - x) < TOUKA_W / 2 && Math.abs(oy - y) < TOUKA_H / 2;
+  for (const q of s.projs) if (q.from !== 'player' && !q.dead && inView(q.x + q.w / 2, q.y + q.h / 2)) { q.dead = true; s.toukaPops = (s.toukaPops || 0) + 1; fx(s, 'pop', { x: q.x + q.w / 2, y: q.y + q.h / 2, kind: q.kind }); }
+  s.projs = s.projs.filter(q => !q.dead);
+  const targets = s.enemies.slice();
+  if (s.boss && !s.boss.dead && s.arenaT > 70) targets.push(s.boss);
+  for (const e of targets) {
+    if (e.dead || e.hittable === false) continue;
+    const def = e.isBoss ? BOSS[e.type] : ENEMY[e.type];
+    if (!def || def.noHit || !inView(cx(e), cy(e))) continue;
+    s.toukaHits = (s.toukaHits || 0) + 1; fx(s, 'toukaHit', { x: cx(e), y: cy(e), fx: x, fy: y });
+    hitEnemy(s, e, e.isBoss ? TOUKA_BOSS : TOUKA_DMG, 'b', 'touka');
   }
 }
 

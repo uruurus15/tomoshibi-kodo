@@ -98,5 +98,6 @@ await import('./pend.mjs'); // 振り子
 await import('./blink.mjs'); // 明滅する水晶の足場
 await import('./blaze.mjs'); // 灯の誘爆
 await import('./plunge.mjs'); // 急降下の地響き
+await import('./touka.mjs'); // 灯華
 await import('./render-smoke.mjs'); // 描画が止まらないか（偽の canvas）
 process.exit(ng || process.exitCode ? 1 : 0);

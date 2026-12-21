@@ -25,7 +25,7 @@ export function createRenderer(canvas) {
   const after = [];
   const quakes = []; // 地響きの波
   let theme = THEMES.moss;
-  let frame = 0, chainPop = 0, fg = null, fgFor = null;
+  let frame = 0, chainPop = 0, fg = null, fgFor = null, toukaF = 0, toukaAt = null;
   const banners = [];
 
   // ---------- 背景 ----------
@@ -132,7 +132,7 @@ export function createRenderer(canvas) {
     theme = THEMES[s.def.theme];
     if (tileFor !== s.L) { tileLayer = makeTiles(s); tileFor = s.L; }
     if (bgFor !== s.def.theme) { bg = makeBg(s.def.theme); bgFor = s.def.theme; }
-    cam.init = false; parts.length = 0; after.length = 0; quakes.length = 0; banners.length = 0; chainPop = 0;
+    cam.init = false; parts.length = 0; after.length = 0; quakes.length = 0; banners.length = 0; chainPop = 0; toukaF = 0;
   }
 
   // ---------- 粒 ----------
@@ -177,6 +177,18 @@ export function createRenderer(canvas) {
       }
       case 'blazeBoom': burst(e.x, e.y, 22, '#ffa040', 2.8, 26, 0.04, 2, true); burst(e.x, e.y, 8, '#fff2c0', 1.6, 16, 0, 2, true); P({ x: e.x, y: e.y, life: 22, ring: true, size: 6, color: 'rgba(255,170,70,0.9)' }); P({ x: e.x, y: e.y, life: 14, ring: true, size: 16, color: 'rgba(255,230,150,0.8)' }); break;
       case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.type] || '#fff', 2.2, 30, 0.1, 2); burst(e.x, e.y, 6, '#fff', 1.4, 18, 0, 1, true); P({ x: e.x, y: e.y, life: 14, ring: true, size: 5, color: rgba(theme.glow, 0.9), add: true }); for (let i = 0; i < 5; i++) P({ x: e.x + (Math.random() - 0.5) * 8, y: e.y, vx: (Math.random() - 0.5) * 0.4, vy: -0.6 - Math.random() * 0.8, life: 40 + Math.random() * 20, color: rgba(theme.glow, 0.8), size: 1, add: true }); break;
+      case 'touka': {
+        toukaF = 50; toukaAt = { x: e.x, y: e.y };
+        for (const [sz, c, l] of [[8, '#fff8e0', 18], [14, 'rgba(255,220,140,0.9)', 26], [22, rgba(theme.glow, 0.8), 34]]) P({ x: e.x, y: e.y, life: l, ring: true, size: sz, color: c });
+        for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; for (let k = 0; k < 3; k++) P({ x: e.x + Math.cos(a) * (6 + k * 4), y: e.y + Math.sin(a) * (6 + k * 4), vx: Math.cos(a) * (3.2 - k * 0.7), vy: Math.sin(a) * (3.2 - k * 0.7), g: -0.01, life: 34 + k * 6, color: k ? '#ffd890' : '#fff4c8', size: 3 - k * 0.5, add: true }); }
+        for (let i = 0; i < 40; i++) P({ x: cam.x + Math.random() * VW, y: cam.y + VH + 4, vx: (Math.random() - 0.5) * 0.4, vy: -1 - Math.random() * 1.6, g: -0.005, life: 70 + Math.random() * 40, color: i % 3 ? 'rgba(255,214,140,0.9)' : '#fff4c8', size: 2, add: true });
+        break;
+      }
+      case 'toukaHit': {
+        const n = 8; for (let i = 1; i <= n; i++) { const k = i / n; P({ x: e.fx + (e.x - e.fx) * k, y: e.fy + (e.y - e.fy) * k, life: 6 + i * 2, color: '#ffe8b0', size: 2, add: true }); }
+        burst(e.x, e.y, 12, '#ffd890', 2.6, 22, 0.02, 2, true); P({ x: e.x, y: e.y, life: 16, ring: true, size: 8, color: '#fff4c8' });
+        break;
+      }
       case 'chain': chainPop = 30; banners.push({ text: `${e.n} 連撃！`, t: 0 }); burst(e.x, e.y, 18, '#ffe08a', 2.4, 26, -0.02, 2, true); break;
       case 'chainEnd': if (!e.broken && e.n >= 5) banners.push({ text: `${e.n} 連撃`, t: 0, small: true }); break;
       case 'hurt': burst(e.x, e.y, 10, '#ff6070', 2.4, 22, 0.08, 2); break;
@@ -399,6 +411,19 @@ export function createRenderer(canvas) {
     // 液体・溶岩のにじみ
     ctx.restore();
     drawAmbient(s, ox, oy);
+    // 灯華: 金色の光が画面に満ち、花びらのような光の筋が回る
+    if (toukaF > 0) {
+      const k = toukaF / 50;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(255,214,140,${0.45 * k * k})`; ctx.fillRect(0, 0, VW, VH);
+      if (toukaAt) { ctx.translate(Math.round(toukaAt.x - cam.x), Math.round(toukaAt.y - cam.y)); ctx.rotate((50 - toukaF) * 0.02); const R = 60 + (50 - toukaF) * 9;
+        for (let i = 0; i < 8; i++) { ctx.rotate(6.28 / 8); ctx.fillStyle = `rgba(255,236,180,${0.28 * k})`; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(R * 0.5, -R * 0.16, R, 0); ctx.quadraticCurveTo(R * 0.5, R * 0.16, 0, 0); ctx.fill(); } }
+      ctx.restore();
+      if (toukaF > 8) { const a = Math.min(1, (toukaF - 8) / 12), sc = 1 + Math.max(0, toukaF - 42) * 0.06;
+        ctx.save(); ctx.globalAlpha = a; ctx.translate(VW / 2, VH * 0.36); ctx.scale(sc, sc); ctx.font = 'bold 30px serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(40,20,0,0.7)'; ctx.fillText('灯華', 2, 2); ctx.fillStyle = '#fff2c8'; ctx.fillText('灯華', 0, 0); ctx.restore(); }
+      toukaF--;
+    }
     // ボス退治後の白い光
     if (s.bossDone && s.bossDeadT > 78 && s.bossDeadT < 110) { ctx.fillStyle = `rgba(255,250,235,${(1 - (s.bossDeadT - 78) / 32) * 0.8})`; ctx.fillRect(0, 0, VW, VH); }
     // とどめの一瞬: 光の筋と「鎮めた」
@@ -988,7 +1013,8 @@ export function createRenderer(canvas) {
     const mx = 8, my = 23;
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(mx - 1, my - 1, 62, 6);
     ctx.fillStyle = '#6a5a3a'; ctx.fillRect(mx, my, 60, 4);
-    ctx.fillStyle = p.meter >= 33 ? '#ffd070' : '#b89048'; ctx.fillRect(mx, my, Math.round(60 * p.meter / 99), 4);
+    ctx.fillStyle = p.meter >= 99 ? `rgb(255,${210 + Math.round(Math.sin(frame * 0.2) * 30)},${140 + Math.round(Math.sin(frame * 0.2) * 60)})` : p.meter >= 33 ? '#ffd070' : '#b89048'; ctx.fillRect(mx, my, Math.round(60 * p.meter / 99), 4);
+    if (p.meter >= 99) { ctx.fillStyle = `rgba(255,230,160,${0.25 + 0.2 * Math.sin(frame * 0.2)})`; ctx.fillRect(mx - 2, my - 2, 64, 8); ctx.font = '8px sans-serif'; ctx.fillStyle = '#000'; ctx.fillText('↓+灯弾 灯華', mx + 66, my + 6); ctx.fillStyle = '#ffe8b0'; ctx.fillText('↓+灯弾 灯華', mx + 65, my + 5); }
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(mx + 20, my, 1, 4); ctx.fillRect(mx + 40, my, 1, 4);
     // 道のり: 上のまん中に、入口からボスの門までの細い帯。灯台（灯した=金）と、いまいる所の小さな火
     if (s.L && s.L.gateX != null && !s.arena) {

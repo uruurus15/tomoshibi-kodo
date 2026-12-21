@@ -249,7 +249,7 @@ function updatePlayer(s) {
           p.dashOk = true; snd(s, 'jump'); fx(s, 'wallKick', { dir: wd });
         } else if (ab.djump && p.airJ > 0) {
           p.vy = PHYS.djump; p.airJ--; p.jbuf = 0; p.jumpHeld = true; snd(s, 'djump'); fx(s, 'djump', {});
-        }
+        } else if (P & K.J) { p.glideOk = true; p.jbuf = 0; } // 灯の羽衣: 跳べないときに空中でジャンプを押すと滑空の構え
       }
       if (!(I & K.J) && p.jumpHeld) { if (p.vy < PHYS.cut) p.vy = PHYS.cut; p.jumpHeld = false; }
       if (p.vy >= 0) p.jumpHeld = false;
@@ -265,6 +265,15 @@ function updatePlayer(s) {
       const ty = Math.floor((p.y + p.h + p.vy) / T), x0 = Math.floor(p.x / T), x1 = Math.floor((p.x + p.w - 0.001) / T);
       for (let tx = x0; tx <= x1; tx++) if (tileAt(s, tx, ty) === TL.BREAK) { s.tiles[ty * s.w + tx] = TL.EMPTY; fx(s, 'breakWall', { x: tx * T + 8, y: ty * T + 8 }); snd(s, 'break'); s.shake = Math.max(s.shake, 3); }
     }
+  }
+  // 灯の羽衣: 構えてからジャンプを押し続けると、ゲージを使ってゆっくり落ちる
+  if (!(I & K.J) || p.onGround) p.glideOk = false;
+  const wasGlide = p.gliding;
+  p.gliding = !!(p.glideOk && !p.onGround && p.vy > 0 && p.meter > 0 && !p.plunge && p.dashT === 0 && p.hurtT === 0 && !p.wall && !p.inDraft);
+  if (p.gliding) {
+    p.vy = Math.max(GLIDE_V, p.vy - 0.5); p.meter = Math.max(0, p.meter - GLIDE_COST); s.glideF = (s.glideF || 0) + 1;
+    if (!wasGlide) { fx(s, 'glideOn', {}); snd(s, 'glide'); }
+    if (s.f % 3 === 0) fx(s, 'glide', {});
   }
   moveX(s, p);
   const oldB = p.y + p.h;
@@ -550,6 +559,8 @@ function hitEnemy(s, e, dmg, dir, kind) {
 
 // 急降下の地響き: 空中で ↓＋ダッシュ → PLUNGE_V でまっすぐ落ち、着地で左右 QUAKE_R の地上の敵に2（ボスは1）。敵の上に落ちると踏みつけて跳ねる
 export const PLUNGE_V = 7.6, QUAKE_R = 72;
+// 灯の羽衣: 滑空の落ちる速さとゲージの減り（1フレームあたり）
+export const GLIDE_V = 0.9, GLIDE_COST = 0.3;
 function quake(s) {
   const p = s.p, x = cx(p), y = p.y + p.h, fall = y - (p.plungeY + p.h);
   const r = QUAKE_R + Math.min(24, Math.max(0, fall - 32) * 0.25);

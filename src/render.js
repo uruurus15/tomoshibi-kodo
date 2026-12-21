@@ -167,6 +167,8 @@ export function createRenderer(canvas) {
       }
       case 'spark': burst(e.x, e.y, 7, '#ffe9a0', 2.6, 14, 0.05, 1, true); break;
       case 'blaze': for (let i = 0; i < 8; i++) { const an = i * 0.785; P({ x: e.x + Math.cos(an) * 14, y: e.y + Math.sin(an) * 14, vx: -Math.cos(an) * 1.9, vy: -Math.sin(an) * 1.9, life: 7, size: 2, color: '#ffb050', add: true }); } break;
+      case 'glideOn': P({ x: cx(p), y: cy(p) - 2, life: 14, ring: true, size: 6, color: 'rgba(255,230,170,0.8)' }); break;
+      case 'glide': for (const sx of [-1, 1]) P({ x: cx(p) + sx * 7, y: cy(p) - 1, vx: sx * 0.3, vy: 0.5 + Math.random() * 0.3, life: 22, color: rgba(theme.glow, 0.85), size: 1.5, add: true }); break;
       case 'plunge': P({ x: cx(p), y: cy(p), life: 10, ring: true, size: 5, color: '#fff4c8' }); break;
       case 'stomp': burst(e.x, e.y, 12, '#fff4c8', 2.2, 18, 0.05, 2, true); P({ x: e.x, y: e.y, life: 12, ring: true, size: 8, color: rgba(theme.glow, 0.9) }); break;
       case 'quake': {
@@ -567,6 +569,12 @@ export function createRenderer(canvas) {
     if (p.deadT > 0 && p.deadT < 70) return;
     if (p.hazT > 0 && p.hazT < 14) return;
     if (p.inv > 0 && Math.floor(p.inv / 3) % 2 === 0 && !p.deadT) return;
+    if (p.gliding) { // 灯の羽衣: 背中に光の羽が広がり、ゆっくり羽ばたく
+      const X = cx(p), Y = p.y + 6, fl = Math.sin(frame * 0.25) * 2;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const sx of [-1, 1]) for (const [len, al] of [[16, 0.22], [11, 0.38]]) { ctx.fillStyle = rgba(theme.glow, al); ctx.beginPath(); ctx.moveTo(X, Y); ctx.quadraticCurveTo(X + sx * len * 0.6, Y - 9 + fl, X + sx * len, Y - 3 + fl); ctx.quadraticCurveTo(X + sx * len * 0.7, Y + 3 + fl * 0.5, X, Y + 3); ctx.fill(); }
+      ctx.restore();
+    }
     drawPlayerBody(p, s, false);
     // 斬撃
     const hb = attackBox(p);

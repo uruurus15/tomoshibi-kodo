@@ -94,5 +94,6 @@ for (let i = 0; i < LEVELS.length; i++) {
 
 console.log(ng ? `\n${ng} NG` : '\nall OK');
 await import('./spin.mjs'); // 溜め斬り
+await import('./pend.mjs'); // 振り子
 await import('./render-smoke.mjs'); // 描画が止まらないか（偽の canvas）
 process.exit(ng || process.exitCode ? 1 : 0);

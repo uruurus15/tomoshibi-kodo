@@ -2,7 +2,7 @@
 import { T, VW, K, PHYS, TL, CH, tileAt, isSolid, overlap, moveX, moveY, touchesHazard, boxSolid, rnd, fx, snd, cx, cy, approach, clamp, shoot, groundBelow } from './core.js';
 import { LEVELS, RUSH } from './levels.js';
 const DEF = i => (i >= 100 ? RUSH[i - 100] : LEVELS[i]);
-import { ENEMY, SPAWN_TYPE, makeEnemy, ceilingSpots } from './enemies.js';
+import { ENEMY, SPAWN_TYPE, makeEnemy, ceilingSpots, pendulumSpots } from './enemies.js';
 import { BOSS } from './bosses.js';
 
 export { K, T };
@@ -45,7 +45,7 @@ export function newGame(stage, opts = {}) {
     seed: 1000 + stage * 77 + (opts.seed || 0), f: 0, timeF: 0, in: 0, prevIn: 0, pressed: 0,
     ab: Object.assign({}, def.ab, opts.ab || {}),
     p: newPlayer(L.start, opts.maxHp || 5),
-    enemies: [], projs: [], picks: [], beacons: [], signs: [], movers: [], drafts: [], warns: [], later: [], fx: [],
+    enemies: [], projs: [], picks: [], beacons: [], signs: [], movers: [], pends: [], drafts: [], warns: [], later: [], fx: [],
     hitstop: 0, shake: 0, arena: null, arenaT: 0, boss: null, bossDone: false, bossDeadT: 0,
     cleared: false, clearT: 0, deaths: 0, shards: 0, shardTotal: 0, relic: false, checkpoint: { x: L.start.x * T + 3, y: (L.start.y + 1) * T - 14 },
     lit: 0, msg: null, darkBoost: 0, god: !!opts.god, hard: !!opts.hard, lastShotVx: 0, hits: 0, chain: 0, chainT: 0, bestChain: 0,
@@ -66,8 +66,18 @@ export function newGame(stage, opts = {}) {
   s.signs.sort((a, b) => a.x - b.x).forEach((g, i) => { g.text = def.signs[i] || ''; si++; });
   s.spawnList = L.spawns.filter(sp => SPAWN_TYPE[sp.ch]);
   if (stage >= 1 && stage < 100) { if (!L.dspots) L.dspots = ceilingSpots(def.rows, L.start, L.gateX, 2 + stage); s.spawnList = s.spawnList.concat(L.dspots); }
+  // 振り子の鉄球（ステージ3〜5。天井から吊るされて道の上を行き来する）
+  if (stage >= 2 && stage < 100) {
+    if (!L.pspots) L.pspots = pendulumSpots(def.rows, L.start, L.gateX, stage === 2 ? 2 : 3, L.dspots || []);
+    for (const q of L.pspots) { const len = (q.floor - 1.1) * T; s.pends.push({ ax: q.x * T + 8, ay: q.y * T, len, amp: Math.min(PEND_A, Math.asin(Math.min(1, 60 / len))), per: Math.round(PEND_F * Math.sqrt(len / 80)), ph: (q.x * 37) % PEND_F, ang: 0, bx: 0, by: 0, r: 7 }); }
+    updatePends(s);
+  }
   spawnEnemies(s, true);
   return s;
+}
+export const PEND_F = 160, PEND_A = 1.05;
+function updatePends(s) {
+  for (const q of s.pends) { q.ang = q.amp * Math.sin((s.f + q.ph) * Math.PI * 2 / q.per); q.bx = q.ax + Math.sin(q.ang) * q.len; q.by = q.ay + Math.cos(q.ang) * q.len; }
 }
 
 function spawnEnemies(s, first) {
@@ -99,6 +109,7 @@ export function step(s, input) {
   for (let i = s.warns.length - 1; i >= 0; i--) if (--s.warns[i].t <= 0) s.warns.splice(i, 1);
 
   updateMovers(s);
+  if (s.pends.length) updatePends(s);
   updatePlayer(s);
   updateTiles(s);
   for (const e of s.enemies) if (!e.dead) { if (e.flash > 0) e.flash--; ENEMY[e.type].update(s, e); }
@@ -427,6 +438,11 @@ function combat(s) {
       if (p.atkDir === 'd' && (c === TL.SPIKE || c === TL.LIQUID) && ty * T + 8 < hb.y + hb.h) { pogo(s); fx(s, 'spark', { x: cx(p), y: p.y + p.h + 6 }); snd(s, 'clang'); p.atkHitTiles = p.atkId; tileHit = true; }
     }
     if (tileHit) p.atkHitTiles = p.atkId;
+  }
+  for (const q of s.pends) {
+    const bb = { x: q.bx - q.r, y: q.by - q.r, w: q.r * 2, h: q.r * 2 };
+    if (hb && p.atkDir === 'd' && p.atkHitTiles !== p.atkId && overlap(hb, bb)) { pogo(s); p.atkHitTiles = p.atkId; fx(s, 'spark', { x: q.bx, y: q.by - q.r }); snd(s, 'clang'); continue; }
+    if (overlap({ x: p.x + 2, y: p.y + 2, w: p.w - 4, h: p.h - 3 }, bb)) hurt(s, 1, q.bx);
   }
   const targets = s.enemies.slice();
   const b = s.boss;

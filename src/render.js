@@ -302,6 +302,19 @@ export function createRenderer(canvas) {
       ctx.fillStyle = 'rgba(200,235,255,0.35)'; ctx.fillRect(d.x + 2, d.bot - 2, d.w - 4, 2); // 吹き出し口
       ctx.fillStyle = '#5a6a7a'; ctx.fillRect(d.x + 1, d.bot - 3, 3, 3); ctx.fillRect(d.x + d.w - 4, d.bot - 3, 3, 3);
     }
+    // 振り子の鉄球: 鎖と、とげのある鉄球。いちばん下を通るときに少し光る
+    for (const q of s.pends || []) {
+      ctx.strokeStyle = '#4a4650'; ctx.lineWidth = 1;
+      const n = Math.max(3, Math.round(q.len / 6));
+      for (let i = 1; i < n; i++) { const k = i / n; const x = q.ax + (q.bx - q.ax) * k, y = q.ay + (q.by - q.ay) * k; ctx.fillStyle = i % 2 ? '#6a6670' : '#504c56'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 3); }
+      ctx.fillStyle = '#3a3640'; ctx.fillRect(q.ax - 3, q.ay - 1, 6, 3); // 留め金
+      const X = q.bx, Y = q.by, low = Math.max(0, 1 - Math.abs(q.ang) / 0.35);
+      if (low > 0) { ctx.fillStyle = rgba(theme.glow, 0.16 * low); ctx.beginPath(); ctx.arc(X, Y, 13, 0, 6.28); ctx.fill(); }
+      ctx.fillStyle = '#9a96a2'; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + q.ang; ctx.beginPath(); ctx.moveTo(X + Math.cos(a - 0.25) * 6, Y + Math.sin(a - 0.25) * 6); ctx.lineTo(X + Math.cos(a) * 10, Y + Math.sin(a) * 10); ctx.lineTo(X + Math.cos(a + 0.25) * 6, Y + Math.sin(a + 0.25) * 6); ctx.fill(); }
+      ctx.fillStyle = '#55515c'; ctx.beginPath(); ctx.arc(X, Y, 7, 0, 6.28); ctx.fill();
+      ctx.fillStyle = '#7a7682'; ctx.beginPath(); ctx.arc(X - 1.5, Y - 1.5, 4.5, 0, 6.28); ctx.fill();
+      ctx.fillStyle = '#c8c4d0'; ctx.fillRect(Math.round(X) - 3, Math.round(Y) - 4, 2, 2);
+    }
     // 動く足場
     for (const m of s.movers) {
       const X = Math.round(m.x), Y = Math.round(m.y);

@@ -211,6 +211,27 @@ export const ENEMY = {
 export const SPAWN_TYPE = { c: 'crawler', h: 'hopper', b: 'bat', s: 'spitter', k: 'knight', w: 'wisp', r: 'rock', f: 'jet', j: 'jar', u: 'puff', d: 'drop' };
 
 // 天井ぐもの置き場: 岩の天井の真下で、下に4マス以上の空きと床があるところ。間をあけて n 匹まで
+// 振り子の鉄球を吊るせる所: 岩の天井の下が縦に5〜8升あいていて、左右3升も同じだけあき、下は歩ける床
+export function pendulumSpots(rows, start, gateX, n, avoid = []) {
+  const w = Math.max(...rows.map(r => r.length)), out = [];
+  const ch = (x, y) => (rows[y] && rows[y][x]) || '.';
+  let last = -999;
+  for (let x = start.x + 22; x < (gateX ?? w) - 12; x++) {
+    if (x - last < 34 || avoid.some(a => Math.abs(a.x - x) < 8)) continue;
+    for (let y = 1; y < rows.length - 7; y++) {
+      if (ch(x, y) !== '.' || ch(x, y - 1) !== '#') continue;
+      let floor = -1; for (let k = 5; k <= 13; k++) { if ([-1, 0, 1].every(d => ch(x + d, y + k) === '#' || ch(x + d, y + k) === '=')) { floor = k; break; } }
+      if (floor < 0) continue;
+      let open = true;
+      for (let k = 1; k < floor && open; k++) for (let d = -2; d <= 2; d++) { const c = ch(x + d, y + k); if (c !== '.' && !(k === 0 && c === '#')) { open = false; break; } }
+      if (!open) continue;
+      out.push({ x, y, floor }); last = x; break;
+    }
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
 export function ceilingSpots(rows, start, gateX, n) {
   const w = Math.max(...rows.map(r => r.length)), out = [];
   const ch = (x, y) => (rows[y] && rows[y][x]) || '.';

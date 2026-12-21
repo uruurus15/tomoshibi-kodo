@@ -165,6 +165,8 @@ export function createRenderer(canvas) {
         break;
       }
       case 'spark': burst(e.x, e.y, 7, '#ffe9a0', 2.6, 14, 0.05, 1, true); break;
+      case 'blaze': for (let i = 0; i < 8; i++) { const an = i * 0.785; P({ x: e.x + Math.cos(an) * 14, y: e.y + Math.sin(an) * 14, vx: -Math.cos(an) * 1.9, vy: -Math.sin(an) * 1.9, life: 7, size: 2, color: '#ffb050', add: true }); } break;
+      case 'blazeBoom': burst(e.x, e.y, 22, '#ffa040', 2.8, 26, 0.04, 2, true); burst(e.x, e.y, 8, '#fff2c0', 1.6, 16, 0, 2, true); P({ x: e.x, y: e.y, life: 22, ring: true, size: 6, color: 'rgba(255,170,70,0.9)' }); P({ x: e.x, y: e.y, life: 14, ring: true, size: 16, color: 'rgba(255,230,150,0.8)' }); break;
       case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.type] || '#fff', 2.2, 30, 0.1, 2); burst(e.x, e.y, 6, '#fff', 1.4, 18, 0, 1, true); P({ x: e.x, y: e.y, life: 14, ring: true, size: 5, color: rgba(theme.glow, 0.9), add: true }); for (let i = 0; i < 5; i++) P({ x: e.x + (Math.random() - 0.5) * 8, y: e.y, vx: (Math.random() - 0.5) * 0.4, vy: -0.6 - Math.random() * 0.8, life: 40 + Math.random() * 20, color: rgba(theme.glow, 0.8), size: 1, add: true }); break;
       case 'chain': chainPop = 30; banners.push({ text: `${e.n} 連撃！`, t: 0 }); burst(e.x, e.y, 18, '#ffe08a', 2.4, 26, -0.02, 2, true); break;
       case 'chainEnd': if (!e.broken && e.n >= 5) banners.push({ text: `${e.n} 連撃`, t: 0, small: true }); break;

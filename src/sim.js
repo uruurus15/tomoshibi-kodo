@@ -524,6 +524,20 @@ function hitEnemy(s, e, dmg, dir, kind) {
   return true;
 }
 
+// 灯の誘爆: 連撃が BLAZE_CHAIN 以上のあいだに倒した敵は、少しおいて灯が弾け、半径 BLAZE_R の敵に1当たる（壺とボスは別）。誘爆で倒れた敵もまた弾ける
+export const BLAZE_CHAIN = 10, BLAZE_R = 56, BLAZE_DELAY = 7;
+function blaze(s, e) {
+  const x = cx(e), y = cy(e);
+  s.blazes = (s.blazes || 0) + 1; fx(s, 'blaze', { x, y });
+  s.later.push({ t: BLAZE_DELAY, f: () => {
+    fx(s, 'blazeBoom', { x, y }); snd(s, 'blaze'); s.shake = Math.max(s.shake, 3);
+    for (const o of s.enemies) {
+      if (o.dead || o.isBoss || o.type === 'jar' || o.hittable === false) continue;
+      const def = ENEMY[o.type]; if (!def || def.noHit) continue;
+      if (Math.hypot(cx(o) - x, cy(o) - y) < BLAZE_R + o.w / 2) { s.blazeHits = (s.blazeHits || 0) + 1; hitEnemy(s, o, 1, 'b', 'blaze'); }
+    }
+  } });
+}
 function kill(s, e) {
   e.dead = true;
   if (e.isBoss) {
@@ -534,6 +548,7 @@ function kill(s, e) {
   e.gone = true;
   const def = ENEMY[e.type];
   fx(s, 'die', { x: cx(e), y: cy(e), type: e.type, chain: s.chain });
+  if (s.chain >= BLAZE_CHAIN && e.type !== 'jar') blaze(s, e);
   snd(s, e.type === 'jar' ? 'jar' : 'kill');
   if (e.type === 'jar') {
     s.brokenJars.add(e.sx + ',' + e.sy);
@@ -584,4 +599,4 @@ export function result(s) {
   return { bestChain: s.bestChain, time: t, deaths: s.deaths, shards: s.shards, shardTotal: s.shardTotal, relic: s.relic, rank };
 }
 
-export { LEVELS };
+export { LEVELS, hitEnemy };

@@ -56,6 +56,7 @@ const MAKE = {
   clang: () => norm(mix(ring(mk(0.4), 1150, METAL, 1, 0, 0.18), env(hp(noise(mk(0.04), 9), 3000), 0.001, 0.02)), 0.4),
   hurt: () => norm(mix(sine(mk(0.25), 90, 1, 0, 0.08), env(lp(noise(mk(0.2), 10), 1200), 0.002, 0.15), sine(mk(0.25), 133, 0.5, 0, 0.06)), 0.7),
   kill: () => norm(mix(env(lp(noise(mk(0.2), 11), 2500), 0.002, 0.14), sine(mk(0.2), 160, 0.7, 0, 0.05)), 0.5),
+  blaze: () => norm(mix(env(bp(noise(mk(0.35), 71), 900, 0.6), 0.004, 0.3), env(lp(noise(mk(0.35), 72), 400), 0.002, 0.2)), 0.42), // 灯の誘爆: ぼっと弾ける
   jar: () => norm(mix(ring(mk(0.3), 1700, GLASS, 0.6, 0, 0.08), ring(mk(0.3), 2450, GLASS, 0.4, 0.02, 0.06), env(hp(noise(mk(0.25), 12), 1500), 0.001, 0.18)), 0.45),
   shard: () => norm(mix(ring(mk(0.5), 988, BELL, 0.7, 0, 0.18), ring(mk(0.5), 1319, BELL, 0.8, 0.075, 0.28)), 0.38),
   mote: () => norm(ring(mk(0.12), 2100, GLASS, 1, 0, 0.04), 0.14),

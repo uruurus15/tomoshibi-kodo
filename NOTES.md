@@ -31,3 +31,4 @@
 - 2026.12.21o: 明滅する水晶の足場（ステージ2 水晶の鉱脈だけ。newGame で足場の列ごとにひとつおき位相 0/100 の s.blink（Int16Array、-1=ふつう）。core.js oneway(s,tx,ty): BLINK_P=200 のうち BLINK_ON=160 まで乗れる、BLINK_WARN=120 からまたたく。moveY・onGroundCheck・floorAhead・groundBelow が oneway を使う。静かな層では描かず毎フレーム描く。列5・19升。到達性・ボス変わらず。tests/blink.mjs）。
 - 2026.12.21p: あそびかたを整理（鍵の表はそのまま、説明は見出しつきの短い箇条を2列 .hgrid に）。
 - 2026.12.21q: 道のりの帯（drawHud: 上のまん中の幅150の細い帯。s.L.start から s.L.gateX までの進み、灯台は灯した=金／まだ=灰、右端に赤い門、いまの所に小さな火。ボスの間 s.arena と短いステージ（ラッシュ）では出さない）。
+- 2026.12.21r: 灯の誘爆（sim kill: 連撃 s.chain が BLAZE_CHAIN=10 以上のとき倒した敵（壺とボスは別）は blaze: fx blaze → s.later で BLAZE_DELAY=7 フレーム後に fx blazeBoom・音 blaze・揺れ3、半径 BLAZE_R=56+敵の幅/2 の敵に hitEnemy(1, dir b, kind blaze)。誘爆で倒れた敵もまた弾けて続く。はじめ半径42ではステージの敵の間隔（3升=48px）に届かず続かなかったので56に。ボットの結果は変わらず。hitEnemy を export。tests/blaze.mjs。ブラウザで確かめるときは、ステージの名前が出ている間は step が止まっているので待つ）。

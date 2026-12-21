@@ -966,6 +966,20 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#6a5a3a'; ctx.fillRect(mx, my, 60, 4);
     ctx.fillStyle = p.meter >= 33 ? '#ffd070' : '#b89048'; ctx.fillRect(mx, my, Math.round(60 * p.meter / 99), 4);
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(mx + 20, my, 1, 4); ctx.fillRect(mx + 40, my, 1, 4);
+    // 道のり: 上のまん中に、入口からボスの門までの細い帯。灯台（灯した=金）と、いまいる所の小さな火
+    if (s.L && s.L.gateX != null && !s.arena) {
+      const x0s = s.L.start.x * T, x1s = s.L.gateX * T, span = x1s - x0s;
+      if (span > 400) {
+        const W2 = 150, bx = Math.round((VW - W2) / 2), by = 11, k = v => bx + Math.round(clamp((v - x0s) / span, 0, 1) * W2);
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(bx - 3, by - 3, W2 + 6, 7);
+        ctx.fillStyle = 'rgba(255,240,200,0.22)'; ctx.fillRect(bx, by, W2, 1);
+        ctx.fillStyle = 'rgba(255,208,112,0.55)'; ctx.fillRect(bx, by, k(cx(s.p)) - bx, 1);
+        for (const bc of s.beacons) { const X = k(cx(bc)); ctx.fillStyle = bc.lit ? '#ffd070' : '#6a6458'; ctx.fillRect(X - 1, by - 2, 3, 3); }
+        ctx.fillStyle = '#c84030'; ctx.fillRect(bx + W2 - 1, by - 3, 3, 1); ctx.fillRect(bx + W2, by - 2, 1, 4); ctx.fillRect(bx + W2 - 2, by - 2, 1, 4); // 門
+        const px = k(cx(s.p)), fl = (s.f >> 3) & 1;
+        ctx.fillStyle = '#fff4c0'; ctx.fillRect(px - 1, by - 2, 2, 3); ctx.fillStyle = '#ff9a40'; ctx.fillRect(px - 1, by - 3 - fl, 2, 1);
+      }
+    }
     // ボスの体力
     const b = s.boss;
     if (b && !b.dead && s.arenaT > 70) {

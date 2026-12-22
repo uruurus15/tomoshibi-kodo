@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ともしび坑道</title>
 <meta name="description" content="灯の消えた坑道を降りていく、横スクロールの2Dアクション。ブラウザで遊べます。">
-<link rel="stylesheet" href="style.css?v=2026.12.21x">
-<script type="importmap">{"imports":{"./src/ach.js":"./src/ach.js?v=2026.12.21x","./src/audio.js":"./src/audio.js?v=2026.12.21x","./src/bosses.js":"./src/bosses.js?v=2026.12.21x","./src/core.js":"./src/core.js?v=2026.12.21x","./src/enemies.js":"./src/enemies.js?v=2026.12.21x","./src/input.js":"./src/input.js?v=2026.12.21x","./src/levels.js":"./src/levels.js?v=2026.12.21x","./src/main.js":"./src/main.js?v=2026.12.21x","./src/render.js":"./src/render.js?v=2026.12.21x","./src/sim.js":"./src/sim.js?v=2026.12.21x","./src/version.js":"./src/version.js?v=2026.12.21x"}}</script>
+<link rel="stylesheet" href="style.css?v=2026.12.22a">
+<script type="importmap">{"imports":{"./src/ach.js":"./src/ach.js?v=2026.12.22a","./src/actors.js":"./src/actors.js?v=2026.12.22a","./src/art.js":"./src/art.js?v=2026.12.22a","./src/audio.js":"./src/audio.js?v=2026.12.22a","./src/backdrop.js":"./src/backdrop.js?v=2026.12.22a","./src/bosses.js":"./src/bosses.js?v=2026.12.22a","./src/core.js":"./src/core.js?v=2026.12.22a","./src/enemies.js":"./src/enemies.js?v=2026.12.22a","./src/input.js":"./src/input.js?v=2026.12.22a","./src/levels.js":"./src/levels.js?v=2026.12.22a","./src/main.js":"./src/main.js?v=2026.12.22a","./src/render.js":"./src/render.js?v=2026.12.22a","./src/sim.js":"./src/sim.js?v=2026.12.22a","./src/terrain.js":"./src/terrain.js?v=2026.12.22a","./src/version.js":"./src/version.js?v=2026.12.22a"}}</script>
 </head>
 <body>
 <div id="wrap">
@@ -21,7 +21,8 @@
   <div id="banner"></div>
 
   <div id="scr-title" class="scr">
-    <div class="logo"><small>Tomoshibi Kodo</small>ともしび坑道</div>
+    <div class="logo" aria-label="ともしび坑道"><span>ともしび</span><span>坑道</span></div>
+    <div class="logosub"><i></i>Tomoshibi Kodo<i></i></div>
     <p class="lead">灯の消えた坑道に、ひとりの灯守が降りていく。</p>
     <div class="menu">
       <button id="b-start">はじめる</button>
@@ -106,6 +107,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="./src/main.js?v=2026.12.21x"></script>
+<script type="module" src="./src/main.js?v=2026.12.22a"></script>
 </body>
 </html>

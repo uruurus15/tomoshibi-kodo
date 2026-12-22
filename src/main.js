@@ -166,7 +166,7 @@ function buildCostumes() {
   for (const c of COSTUMES) {
     const ok = costumeOpen(c);
     const b = document.createElement('button'); b.className = 'cos' + (c === cur ? ' on' : '') + (ok ? '' : ' locked'); b.disabled = !ok;
-    b.innerHTML = `<i style="background:${c.coat};box-shadow:inset 0 -4px 0 ${c.shade}"><b style="background:${c.hood}"></b><u style="background:${c.lamp}"></u></i><span>${ok ? c.name : costumeLock(c)}</span>`;
+    b.innerHTML = `<img src="${R.heroPic(c)}" alt=""><span>${ok ? c.name : costumeLock(c)}</span>`;
     b.onclick = () => { audio.play('click'); save.costume = c.id; writeSave(); if (s) s.costume = c; buildCostumes(); };
     box.appendChild(b);
   }
@@ -190,7 +190,7 @@ function buildSelect() {
     const locked = i + 1 > save.unlocked;
     const btn = document.createElement('button');
     btn.className = 'stage ' + L.theme + (locked ? ' locked' : '');
-    btn.disabled = locked;
+    btn.disabled = locked; btn.style.backgroundImage = `url(${R.thumb(L.theme)})`;
     btn.innerHTML = `<span class="no">${i + 1}</span><span class="nm">${locked ? '？？？' : L.name}</span>` +
       (best ? `<span class="best"><em class="rank r${best.rank}">${best.rank}</em> ${fmtTime(best.time)}　欠片 ${best.shards}/${best.shardTotal}${best.relic ? '　🏮' : ''}</span>` : `<span class="best">${locked ? '前のステージをクリアすると開く' : 'まだクリアしていない'}</span>`);
     btn.onclick = () => { audio.play('ok'); startStage(i); };

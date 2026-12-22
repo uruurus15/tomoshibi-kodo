@@ -166,6 +166,10 @@ export function createRenderer(canvas) {
         burst(e.x, e.y, 6, '#fff', 2.4, 14, 0.05, 2);
         break;
       }
+      case 'cartGo': for (let i = 0; i < 8; i++) P({ x: e.x + (Math.random() - 0.5) * 30, y: e.y, vx: (Math.random() - 0.5) * 1.4, vy: -Math.random() * 0.8, life: 22, color: 'rgba(190,180,165,0.6)', size: 2 }); break;
+      case 'cartRun': if (e.v > 1.5) { burst(e.x, e.y - 1, 2, '#ffc860', 1.6, 12, 0.08, 1, true); if (e.ride && e.v > 2.6) for (let i = 0; i < 2; i++) P({ x: cx(p) + e.dir * (60 + Math.random() * 90), y: p.y - 40 + Math.random() * 70, vx: -e.dir * 5, vy: 0, life: 12, color: 'rgba(255,240,200,0.35)', size: 1.5 }); } break;
+      case 'cartHit': burst(e.x, e.y, 14, '#ffe9a0', 3.4, 20, 0.08, 2, true); P({ x: e.x, y: e.y, life: 12, ring: true, size: 6, color: '#fff4c8' }); break;
+      case 'cartStop': burst(e.x, e.y, 16, '#ffd070', 3, 20, 0.1, 1, true); break;
       case 'spark': burst(e.x, e.y, 7, '#ffe9a0', 2.6, 14, 0.05, 1, true); break;
       case 'blaze': for (let i = 0; i < 8; i++) { const an = i * 0.785; P({ x: e.x + Math.cos(an) * 14, y: e.y + Math.sin(an) * 14, vx: -Math.cos(an) * 1.9, vy: -Math.sin(an) * 1.9, life: 7, size: 2, color: '#ffb050', add: true }); } break;
       case 'glideOn': P({ x: cx(p), y: cy(p) - 2, life: 14, ring: true, size: 6, color: 'rgba(255,230,170,0.8)' }); break;
@@ -361,6 +365,23 @@ export function createRenderer(canvas) {
       ctx.fillStyle = '#2a6a88'; ctx.fillRect(X, Y + 5, T, 1);
       ctx.globalAlpha = 1;
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(120,210,255,' + (warn ? 0.05 : 0.12) + ')'; ctx.fillRect(X - 1, Y - 3, T + 2, 10); ctx.restore();
+    }
+    // トロッコの線路（まくら木・レール・車止め）と車体
+    for (const c of s.carts || []) {
+      const Y = Math.round(c.y + c.h), xa = Math.round(c.a) - 4, xb = Math.round(c.b + c.w) + 4;
+      if (xb < ox || xa > ox + VW) continue;
+      for (let x = Math.max(xa, Math.floor(ox / 8) * 8 - 8 + (xa % 8)); x < xb - 4 && x < ox + VW; x += 8) { ctx.fillStyle = '#4a3422'; ctx.fillRect(x, Y, 5, 3); }
+      ctx.fillStyle = '#8a8c98'; ctx.fillRect(xa, Y - 1, xb - xa, 1); ctx.fillStyle = '#4e505c'; ctx.fillRect(xa, Y, xb - xa, 1);
+      for (const x of [xa - 1, xb - 2]) { ctx.fillStyle = '#5a3a22'; ctx.fillRect(x, Y - 9, 3, 9); ctx.fillStyle = '#d8a040'; ctx.fillRect(x, Y - 9, 3, 2); }
+      const run = c.st === 'run', jig = run && frame % 4 < 2 ? -1 : 0, X = Math.round(c.x), y = Math.round(c.y) + jig;
+      ctx.fillStyle = '#3a3c48'; ctx.fillRect(X + 1, y + 1, c.w - 2, 8); ctx.fillRect(X + 3, y + 9, c.w - 6, 1);
+      ctx.fillStyle = '#6a6e80'; ctx.fillRect(X, y, c.w, 2); ctx.fillStyle = '#9a9eb0'; ctx.fillRect(X, y, c.w, 1);
+      ctx.fillStyle = '#55596a'; ctx.fillRect(X + 2, y + 3, c.w - 4, 1); ctx.fillStyle = '#8a5a34'; ctx.fillRect(X + 8, y + 5, c.w - 16, 3);
+      ctx.fillStyle = '#20222a'; for (const wx of [X + 8, X + c.w - 8]) { ctx.beginPath(); ctx.arc(wx, Y - 3, 3, 0, 6.28); ctx.fill(); }
+      ctx.strokeStyle = '#a8acbc'; ctx.lineWidth = 1; for (const wx of [X + 8, X + c.w - 8]) { const a = c.x * 0.33; ctx.beginPath(); ctx.moveTo(wx - Math.cos(a) * 2, Y - 3 - Math.sin(a) * 2); ctx.lineTo(wx + Math.cos(a) * 2, Y - 3 + Math.sin(a) * 2); ctx.stroke(); }
+      const right = run ? c.dir > 0 : c.x < (c.a + c.b) / 2, lx = right ? X + c.w - 2 : X - 1;
+      ctx.fillStyle = '#ffd880'; ctx.fillRect(lx, y + 3, 3, 3); ctx.fillStyle = '#fff6d8'; ctx.fillRect(lx + 1, y + 4, 1, 1);
+      if (!run && !c.wait && Math.abs(cx(s.p) - cx(c)) < 90) { const k = Math.floor(frame / 10) % 3; for (let i = 0; i < 3; i++) { ctx.fillStyle = i === k ? '#ffe9a0' : 'rgba(255,220,130,0.3)'; const ax = X + c.w / 2 + (right ? 1 : -1) * (i * 7 - 7); ctx.fillRect(ax, y - 9, 2, 2); ctx.fillRect(ax + (right ? 2 : -2), y - 7, 2, 2); ctx.fillRect(ax, y - 5, 2, 2); } } // 進む向きの矢印
     }
     // 動く足場
     for (const m of s.movers) {
@@ -574,7 +595,7 @@ export function createRenderer(canvas) {
     const p = s.p;
     if (p.deadT > 0 && p.deadT < 70) return;
     if (p.hazT > 0 && p.hazT < 14) return;
-    if (p.inv > 0 && Math.floor(p.inv / 3) % 2 === 0 && !p.deadT) return;
+    if (p.inv > 0 && !(p.mover && p.mover.cart) && Math.floor(p.inv / 3) % 2 === 0 && !p.deadT) return;
     if (p.gliding) { // 灯の羽衣: 背中に光の羽が広がり、ゆっくり羽ばたく
       const X = cx(p), Y = p.y + 6, fl = Math.sin(frame * 0.25) * 2;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -956,6 +977,7 @@ export function createRenderer(canvas) {
     const p = s.p;
     const flick = 1 + Math.sin(frame * 0.13) * 0.03 + Math.sin(frame * 0.37) * 0.02;
     if (!(p.deadT > 0 && p.deadT < 70)) L(cx(p), cy(p) - 2, (s.def.dark > 0.6 ? 96 : 120) * flick, 1);
+    for (const c of s.carts || []) L(c.x + ((c.st === 'run' ? c.dir > 0 : c.x < (c.a + c.b) / 2) ? c.w + 4 : -4), c.y + 4, c.st === 'run' ? 62 : 34, 0.8);
     for (const b of s.beacons) L(cx(b), b.y + 4, b.lit ? 90 * flick : 26, b.lit ? 1 : 0.4);
     for (const e of s.enemies) {
       if (e.dead) continue;

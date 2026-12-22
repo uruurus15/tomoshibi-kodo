@@ -2,7 +2,7 @@
 import { T, VW, K, PHYS, TL, CH, tileAt, isSolid, overlap, moveX, moveY, touchesHazard, boxSolid, rnd, fx, snd, cx, cy, approach, clamp, shoot, groundBelow, BLINK_P } from './core.js';
 import { LEVELS, RUSH } from './levels.js';
 const DEF = i => (i >= 100 ? RUSH[i - 100] : LEVELS[i]);
-import { ENEMY, SPAWN_TYPE, makeEnemy, ceilingSpots, pendulumSpots, HOT_MOTES, HOT_METER } from './enemies.js';
+import { ENEMY, SPAWN_TYPE, makeEnemy, ceilingSpots, pendulumSpots, cartSpots, HOT_MOTES, HOT_METER } from './enemies.js';
 import { BOSS } from './bosses.js';
 
 export { K, T };
@@ -45,7 +45,7 @@ export function newGame(stage, opts = {}) {
     seed: 1000 + stage * 77 + (opts.seed || 0), f: 0, timeF: 0, in: 0, prevIn: 0, pressed: 0,
     ab: Object.assign({}, def.ab, opts.ab || {}),
     p: newPlayer(L.start, opts.maxHp || 5),
-    enemies: [], projs: [], picks: [], beacons: [], signs: [], movers: [], pends: [], drafts: [], warns: [], later: [], fx: [],
+    enemies: [], projs: [], picks: [], beacons: [], signs: [], movers: [], carts: [], pends: [], drafts: [], warns: [], later: [], fx: [],
     hitstop: 0, shake: 0, arena: null, arenaT: 0, boss: null, bossDone: false, bossDeadT: 0,
     cleared: false, clearT: 0, deaths: 0, shards: 0, shardTotal: 0, relic: false, checkpoint: { x: L.start.x * T + 3, y: (L.start.y + 1) * T - 14 },
     lit: 0, msg: null, darkBoost: 0, god: !!opts.god, hard: !!opts.hard, lastShotVx: 0, hits: 0, chain: 0, chainT: 0, bestChain: 0,
@@ -77,6 +77,11 @@ export function newGame(stage, opts = {}) {
     if (!L.pspots) L.pspots = pendulumSpots(def.rows, L.start, L.gateX, stage === 2 ? 2 : 3, L.dspots || []);
     for (const q of L.pspots) { const len = (q.floor - 1.1) * T; s.pends.push({ ax: q.x * T + 8, ay: q.y * T, len, amp: Math.min(PEND_A, Math.asin(Math.min(1, 60 / len))), per: Math.round(PEND_F * Math.sqrt(len / 80)), ph: (q.x * 37) % PEND_F, ang: 0, bx: 0, by: 0, r: 7 }); }
     updatePends(s);
+  }
+  // トロッコ: 長い平らな床に2本まで
+  if (stage < 100 && L.gateX !== null) {
+    if (!L.cspots) L.cspots = cartSpots(def.rows, L.start, L.gateX, 2, L.pspots || []);
+    for (const q of L.cspots) s.carts.push({ cart: true, a: q.x0 * T + 4, b: (q.x1 + 1) * T - 4 - CART_W, x: q.x0 * T + 4, y: q.y * T - CART_H, w: CART_W, h: CART_H, v: 0, dir: 1, st: 'idle', t: 0, wait: false, hits: new Map(), dx: 0, dy: 0 });
   }
   // 水晶の鉱脈: 足場の列ごとに、ひとつおきに明滅する水晶の足場にする（位相は列の並びで決める。rnd は使わない）
   if (stage === 1) {
@@ -136,6 +141,7 @@ export function step(s, input) {
   for (let i = s.warns.length - 1; i >= 0; i--) if (--s.warns[i].t <= 0) s.warns.splice(i, 1);
 
   updateMovers(s);
+  if (s.carts.length) updateCarts(s);
   if (s.pends.length) updatePends(s);
   updatePlayer(s);
   updateTiles(s);
@@ -259,6 +265,7 @@ function updatePlayer(s) {
         const onOneway = p.onGround && p.groundCode === TL.ONEWAY;
         if (onOneway && (I & K.D)) { p.dropT = 12; p.jbuf = 0; p.onGround = false; p.y += 1; }
         else if (p.onGround || p.coyote > 0) {
+          if (p.mover && p.mover.cart && p.mover.st === 'run') p.vx += p.mover.dir * p.mover.v * CART_JUMP; // トロッコの勢い
           p.vy = PHYS.jump; p.jbuf = 0; p.coyote = 0; p.onGround = false; p.jumpHeld = true; snd(s, 'jump'); fx(s, 'jumpDust', {});
         } else if (ab.wall && (p.wall || touchingWall(s, p, 1) || touchingWall(s, p, -1))) {
           const wd = p.wall || (touchingWall(s, p, 1) ? 1 : -1);
@@ -355,12 +362,42 @@ function moverPos(m, t) { const k = Math.sin((t + m.ph) * Math.PI * 2 / 240); m.
 function updateMovers(s) {
   const p = s.p, t = s.f;
   for (const m of s.movers) { const ox = m.x, oy = m.y; moverPos(m, t); m.dx = m.x - ox; m.dy = m.y - oy; }
-  if (p.mover && !p.deadT && !p.hazT) { const m = p.mover; const vx = p.vx; p.vx = m.dx; moveX(s, p); p.vx = vx; p.y = m.y - p.h; }
+  if (p.mover && !p.mover.cart && !p.deadT && !p.hazT) { const m = p.mover; const vx = p.vx; p.vx = m.dx; moveX(s, p); p.vx = vx; p.y = m.y - p.h; }
+}
+// トロッコ: 乗って CART_WAIT フレームで走りだし、線路の端まで一気に進む。ぶつかった敵をはね飛ばす。走っている間に跳ぶと勢いがのる
+export const CART_W = 34, CART_H = 13, CART_V = 3.5, CART_ACC = 0.07, CART_WAIT = 14, CART_DMG = 3, CART_JUMP = 0.75;
+function updateCarts(s) {
+  const p = s.p;
+  for (const c of s.carts) {
+    const ride = p.mover === c && !p.deadT && !p.hazT; c.dx = 0;
+    if (c.st === 'idle') {
+      if (!ride) { c.t = 0; c.wait = false; if (c.x !== c.a && Math.abs(cx(p) - c.x) > 420) c.x = c.a; continue; } // 遠くへ行ったら始めの端にもどる
+      if (c.wait || ++c.t < CART_WAIT) { p.y = c.y - p.h; continue; }
+      c.st = 'run'; c.v = 0.3; c.dir = c.x < (c.a + c.b) / 2 ? 1 : -1; c.hits = new Map(); s.cartRides = (s.cartRides || 0) + 1;
+      snd(s, 'cartGo'); fx(s, 'cartGo', { x: cx(c), y: c.y + c.h });
+    }
+    c.v = Math.min(CART_V, c.v + CART_ACC);
+    const x0 = c.x; c.x = clamp(c.x + c.dir * c.v, c.a, c.b); c.dx = c.x - x0;
+    if (ride) { const vx = p.vx; p.vx = c.dx; moveX(s, p); p.vx = vx; p.y = c.y - p.h; }
+    if (s.f % 9 === 0) snd(s, 'cartRoll');
+    if (s.f % 3 === 0) fx(s, 'cartRun', { x: c.dir > 0 ? c.x + 4 : c.x + c.w - 4, y: c.y + c.h, dir: c.dir, v: c.v, ride });
+    if (c.v > 1.2) for (const e of [...s.enemies]) {
+      if (e.dead || s.f - (c.hits.get(e) ?? -99) < 14 || e.hittable === false || e.type === 'hotaru' || (ENEMY[e.type] || {}).noHit) continue;
+      if (e.x + e.w < c.x - 3 || e.x > c.x + c.w + 3 || e.y + e.h < c.y - 4 || e.y > c.y + c.h) continue;
+      c.hits.set(e, s.f); s.cartHits = (s.cartHits || 0) + 1;
+      if (ride) p.inv = Math.max(p.inv, 24);
+      hitEnemy(s, e, CART_DMG, 'b', 'cart');
+      if (!e.dead) { e.vx = c.dir * 4; e.vy = -3; } fx(s, 'cartHit', { x: cx(e), y: cy(e), dir: c.dir }); s.shake = Math.max(s.shake, 5);
+    }
+    if ((c.dir > 0 && c.x >= c.b) || (c.dir < 0 && c.x <= c.a)) {
+      c.st = 'idle'; c.t = 0; c.wait = true; c.v = 0; s.shake = Math.max(s.shake, 5); snd(s, 'cartStop'); fx(s, 'cartStop', { x: c.dir > 0 ? c.x + c.w : c.x, y: c.y + 6 });
+    }
+  }
 }
 function landMover(s, p, oldB) {
   p.mover = null;
   if (p.onGround || p.vy < 0 || p.dropT > 0) return;
-  for (const m of s.movers) {
+  for (const m of s.carts.length ? s.movers.concat(s.carts) : s.movers) {
     if (p.x + p.w <= m.x + 1 || p.x >= m.x + m.w - 1) continue;
     const top = m.y;
     if (oldB <= top + 1.5 + Math.max(0, -m.dy) && p.y + p.h >= top - 0.01) {
@@ -377,6 +414,7 @@ function respawn(s) {
   if (s.arena && !s.bossDone) { s.arena = null; s.boss = null; s.arenaT = 0; s.darkBoost = 0; }
   spawnEnemies(s, false);
   s.broken = {}; s.crumbling = {};
+  for (const c of s.carts) { c.x = c.a; c.st = 'idle'; c.v = 0; c.t = 0; c.wait = false; }
   fx(s, 'respawn', { x: cx(p), y: cy(p) });
 }
 

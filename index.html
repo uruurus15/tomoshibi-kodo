@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ともしび坑道</title>
 <meta name="description" content="灯の消えた坑道を降りていく、横スクロールの2Dアクション。ブラウザで遊べます。">
-<link rel="stylesheet" href="style.css?v=2026.12.21w">
-<script type="importmap">{"imports":{"./src/ach.js":"./src/ach.js?v=2026.12.21w","./src/audio.js":"./src/audio.js?v=2026.12.21w","./src/bosses.js":"./src/bosses.js?v=2026.12.21w","./src/core.js":"./src/core.js?v=2026.12.21w","./src/enemies.js":"./src/enemies.js?v=2026.12.21w","./src/input.js":"./src/input.js?v=2026.12.21w","./src/levels.js":"./src/levels.js?v=2026.12.21w","./src/main.js":"./src/main.js?v=2026.12.21w","./src/render.js":"./src/render.js?v=2026.12.21w","./src/sim.js":"./src/sim.js?v=2026.12.21w","./src/version.js":"./src/version.js?v=2026.12.21w"}}</script>
+<link rel="stylesheet" href="style.css?v=2026.12.21x">
+<script type="importmap">{"imports":{"./src/ach.js":"./src/ach.js?v=2026.12.21x","./src/audio.js":"./src/audio.js?v=2026.12.21x","./src/bosses.js":"./src/bosses.js?v=2026.12.21x","./src/core.js":"./src/core.js?v=2026.12.21x","./src/enemies.js":"./src/enemies.js?v=2026.12.21x","./src/input.js":"./src/input.js?v=2026.12.21x","./src/levels.js":"./src/levels.js?v=2026.12.21x","./src/main.js":"./src/main.js?v=2026.12.21x","./src/render.js":"./src/render.js?v=2026.12.21x","./src/sim.js":"./src/sim.js?v=2026.12.21x","./src/version.js":"./src/version.js?v=2026.12.21x"}}</script>
 </head>
 <body>
 <div id="wrap">
@@ -63,7 +63,7 @@
     <div class="hgrid">
       <section><h4>基本</h4><ul><li>灯台に触れると、倒れたときにそこから再開。体力も回復します</li><li>トゲや毒水に落ちると体力が1減り、近くの足場に戻ります</li><li>各ステージに隠された「古いランタン」がひとつ。見つけると最大体力が増えます</li></ul></section>
       <section><h4>戦いのコツ</h4><ul><li>黄緑の「ぬめり玉」は倒すと小さな2つに分かれて跳ねてきます。まとめて斬ろう</li><li>傷を受けずに当て続けると「連撃」。3連撃からゲージが多くたまり、灯の粒も多く落ちます</li><li>10連撃からは「灯の誘爆」。倒した敵が弾けて、近くの敵にも当たる。誘爆で倒れた敵もまた弾けます</li><li>敵の唾や胞子は斬って消せます。横に斬れば跳ね返して当てられます（灯返し）</li><li>空中で ↓＋ダッシュは「急降下」。着地の地響きで左右の地上の敵に2、敵の真上に落ちれば踏みつけて跳ねます。壊せる岩も突き抜けます</li></ul></section>
-      <section><h4>仕掛け</h4><ul><li>青白い風の柱（上昇気流）は上へ吹き上げ、ダッシュも戻ります</li><li>水晶の鉱脈の青く光る足場は、またたいたあと消え、また現れます</li><li>振り子の鉄球はふれると傷。いちばん下を過ぎたすきに走り抜けよう。上から下突きで跳ねられます</li></ul></section>
+      <section><h4>仕掛け</h4><ul><li>線路の上の「トロッコ」は、乗ると端まで一気に走り、ぶつかった敵をはね飛ばします。走っている間に跳ぶと勢いがのって遠くへ</li><li>青白い風の柱（上昇気流）は上へ吹き上げ、ダッシュも戻ります</li><li>水晶の鉱脈の青く光る足場は、またたいたあと消え、また現れます</li><li>振り子の鉄球はふれると傷。いちばん下を過ぎたすきに走り抜けよう。上から下突きで跳ねられます</li></ul></section>
       <section><h4>やりこみ</h4><ul><li>坑道のどこかに「金の蛍」がひとつ。近づくと逃げ、少しすると飛び去ります。3回斬ってつかまえると灯の粒がたくさん</li><li>いちばん速い走りは「影」として残り、次からいっしょに走ります</li><li>全ステージを抜けると「きびしい坑道」（体力3・妖が固い・回復が出にくい。記録は別）</li><li>すべて踏破すると「ボスラッシュ」。5体の主と続けて戦います（体力ははじめ6、主の前に2回復）</li><li>灯の欠片（各ステージのいちばんの記録の合計）で衣装を着がえられます</li><li>むずかしいときは「ゆっくり」で速さを7割に（記録と影は残りません）</li></ul></section>
     </div>
     <div class="menu row"><button id="b-how-back" data-back>もどる</button></div>
@@ -106,6 +106,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="./src/main.js?v=2026.12.21w"></script>
+<script type="module" src="./src/main.js?v=2026.12.21x"></script>
 </body>
 </html>

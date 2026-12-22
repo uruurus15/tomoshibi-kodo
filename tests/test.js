@@ -102,5 +102,6 @@ await import('./touka.mjs'); // 灯華
 await import('./glide.mjs'); // 灯の羽衣
 await import('./hotaru.mjs'); // 金の蛍
 await import('./slime.mjs'); // ぬめり玉
+await import('./cart.mjs'); // トロッコ
 await import('./render-smoke.mjs'); // 描画が止まらないか（偽の canvas）
 process.exit(ng || process.exitCode ? 1 : 0);

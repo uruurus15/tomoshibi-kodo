@@ -105,6 +105,7 @@ export const ENEMY = {
     hp: 4, w: 12, h: 16, mote: 2,
     init(e) { e.face = -1; e.t = 60; e.state = 0; },
     block(s, e, dir, kind) {
+      if (kind === 'cart') return false; // トロッコは盾ごとはね飛ばす
       if (e.state === 2) return false; // 突進後のすき
       if (dir === 'd' || dir === 'u') return false;
       const side = Math.sign(cx(s.p) - cx(e));
@@ -276,6 +277,21 @@ export function pendulumSpots(rows, start, gateX, n, avoid = []) {
     if (out.length >= n) break;
   }
   return out;
+}
+
+// トロッコの線路を敷ける所: 平らな岩の床が CART_MIN 升以上つづき、上3升に岩・足場・トゲ・上昇気流がない。長い順に n 本（振り子の下は避ける）
+export const CART_MIN = 14;
+export function cartSpots(rows, start, gateX, n, pends = []) {
+  const w = Math.max(...rows.map(r => r.length)), ch = (x, y) => (rows[y] && rows[y][x]) || '.', out = [];
+  const x1 = (gateX ?? w) - 3;
+  for (let y = 4; y < rows.length; y++) {
+    let st = -1;
+    for (let x = start.x + 10; x <= x1; x++) {
+      const ok = x < x1 && ch(x, y) === '#' && [1, 2, 3].every(k => !'#=^v~CSB|UMNi'.includes(ch(x, y - k))) && !pends.some(q => Math.abs(q.x - x) <= 5);
+      if (ok) { if (st < 0) st = x; } else if (st >= 0) { if (x - st >= CART_MIN) out.push({ x0: st, x1: x - 1, y, n: x - st }); st = -1; }
+    }
+  }
+  return out.sort((a, b) => b.n - a.n || a.x0 - b.x0).slice(0, n).sort((a, b) => a.x0 - b.x0);
 }
 
 export function ceilingSpots(rows, start, gateX, n) {

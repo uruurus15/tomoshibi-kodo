@@ -13,6 +13,7 @@ const canvas = $('game');
 const R = createRenderer(canvas);
 const wrap = $('wrap');
 
+let titleT = 0;
 let s = null, mode = 'title', acc = 0, lastT = 0, demo = true;
 let save = loadSave();
 let shownBoss = false;
@@ -299,7 +300,7 @@ function frame(t) {
     acc -= DT; n++;
     if (mode === 'play' || demo) tickGame();
   }
-  if (s) { R.draw(s, !demo); updHud(); }
+  if (mode === 'title') R.title(titleT = t * 0.06); else if (s) { R.draw(s, !demo); updHud(); }
 }
 function tickGame() {
   const inp = demo ? 0 : readInput();

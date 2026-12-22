@@ -6,6 +6,7 @@ import { makeTerrain, crystals } from './terrain.js';
 import { getBackdrop, drawBackdrop, makeFront } from './backdrop.js';
 import { drawHero, crescent, drawFoe, drawBossArt, drawShot, drawItemArt, drawBeaconArt, drawSignArt, gem } from './actors.js';
 
+import { drawTitle } from './title.js';
 export const THEMES = {
   moss: { sky: ['#10161c', '#1c2826'], rock: '#3a3d45', rock2: '#2c2e36', spot: '#45495a', edge: '#23242b', top: '#5f8f45', top2: '#97c463', liquid: 'rgba(70,140,90,0.82)', liquidTop: '#8fe0a8', far: '#18211f', mid: '#202b28', glow: [255, 220, 150], amb: [150, 200, 130], plank: '#7a5a3a', particle: '#cfe8a0' },
   crystal: { sky: ['#080c1c', '#141d38'], rock: '#283050', rock2: '#1d2340', spot: '#343e66', edge: '#141832', top: '#4fb8f0', top2: '#bff2ff', liquid: 'rgba(50,110,190,0.82)', liquidTop: '#9fe0ff', far: '#0f1630', mid: '#162040', glow: [190, 235, 255], amb: [110, 180, 255], plank: '#5a6a9a', particle: '#bff2ff' },
@@ -613,5 +614,5 @@ export function createRenderer(canvas) {
   }
   function heroPic(costume) { const m = mk(22, 22, 4); drawHero(m.g, { x: 7, y: 7, w: 10, h: 14, face: 1, vx: 0, vy: 0, onGround: true }, { costume }, 20, false); return m.c.toDataURL ? m.c.toDataURL() : ''; }
 
-  return { draw, tick, onFx, resetLevel, cam, thumb, heroPic };
+  return { title: t => { ctx.setTransform(SS, 0, 0, SS, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; drawTitle(ctx, t); }, draw, tick, onFx, resetLevel, cam, thumb, heroPic };
 }

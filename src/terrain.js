@@ -11,7 +11,7 @@ const ROCK = {
   abyss: { a: [16, 13, 32], b: [92, 82, 134], tint: [54, 158, 150], seam: 0.55, cx: 8, cy: 9 },
 };
 const texMemo = {};
-function rockTex(name) { // 石のかたまりの凹凸 → 陰影ずみの色
+export function rockTex(name) { // 石のかたまりの凹凸 → 陰影ずみの色
   if (texMemo[name]) return texMemo[name];
   const R = ROCK[name], big = cells(N, R.cx, R.cy, 11, 0.95), small = cells(N, R.cx * 3, R.cy * 3, 23, 1), n1 = noise(N, 6, 3, 5), n2 = noise(N, 24, 9, 3);
   const h = new Float32Array(N * N);
